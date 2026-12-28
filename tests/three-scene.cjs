@@ -1,0 +1,46 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert'),{createCanvas}=require('@napi-rs/canvas');
+(async()=>{
+const THREE=await import(process.env.THREE_MODULE||'three');
+const src=fs.readFileSync(require('path').join(__dirname,'../js/game.js'),'utf8');
+const region=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert(i!==-1&&j>i,a);return src.slice(i,j)};
+const scene=new THREE.Scene(),els=new Map();
+const document={createElement:type=>type==='canvas'?createCanvas(1,1):{addEventListener(){},appendChild(){}},getElementById:id=>{if(!els.has(id))els.set(id,{value:'',textContent:'',addEventListener(){},appendChild(){}});return els.get(id)}};
+const env={THREE,scene,assert,console,document};
+vm.createContext(env);
+const code=region('    function makeHorrorWallTex()','    // 4. 41x41')+
+region('    const TILE =','    // 2D Grid BFS Pathfinding')+
+region('    const player =','    // DOM Cache')+
+region('    function buildCCTV(){','    // TAMASHA MAHAL — palace restoration pass.')+
+region('    const palaceObstacles =','    // 9. SCULPTED')+
+`
+let recLedMesh=null,clockPendulum=null;const pressGearWheels=[];const camera=new THREE.PerspectiveCamera(72,1,.1,56);let cctvCamera,cctvIndex=0;const sound={playClick(){}};
+buildInstancedMansion();buildDetailedRooms();dressPalace();buildCupboards();buildRoomDoors();buildCCTV();sanitizeHideSpots();
+scene.updateMatrixWorld(true);
+assert.equal(roomDoors.length,26);assert.equal(missionItems.length,4);assert.equal(hideSpots.length,25);
+let meshes=0,inst=0;scene.traverse(o=>{if(o.isMesh){meshes++;assert(o.matrixWorld.elements.every(Number.isFinite));if(o.isInstancedMesh){inst+=o.count;o.computeBoundingSphere();assert(Number.isFinite(o.boundingSphere.radius));}}});
+for(const d of roomDoors){
+ for(const angle of [0,.33,.8,Math.PI/2]){
+  setDoorAngle(d,angle);scene.updateMatrixWorld(true);
+  for(const leaf of d.leaves){
+   const m=leaf.hinge.children[0];
+   const center=m.getWorldPosition(new THREE.Vector3());
+   assert(doorLeafHits(d,center.x,center.z,.05),'actual rendered leaf center did not match collision');
+  }
+ }
+}
+for(const t of missionItems){const item=new THREE.Box3().setFromObject(t.mesh),support=new THREE.Box3().setFromObject(t.support);assert(Math.abs(item.min.y-support.max.y-.001)<1e-5);}
+for(let i=0;i<CCTV_FEEDS.length;i++){
+ selectCCTV(i);scene.updateMatrixWorld(true);cctvCamera.updateMatrixWorld(true);
+ const [name,r,c,tr,tc]=CCTV_FEEDS[i],o=cctvCamera.position,dir=new THREE.Vector3();
+ cctvCamera.getWorldDirection(dir);
+ const ray=new THREE.Raycaster(o,dir,.08,18);
+ const intersections=ray.intersectObjects(scene.children,true).filter(v=>v.distance>.17);
+ console.log('CCTV',i+1,name,'first hit',intersections[0]?.distance.toFixed(2)||'none');
+ assert(cctvCamera.matrixWorld.elements.every(Number.isFinite),name);
+ assert(intersections[0]===undefined||intersections[0].distance>1.8,name+' camera blocked: '+intersections[0]?.distance);
+}
+for(const [r,c] of CCTV_CONSOLES){Object.assign(player,gridToWorld(r,c,{}));assert(canUseCCTV());assert(!collidesWall(player.x,player.z,.5,false));}
+console.log('PASS actual Three.js r'+THREE.REVISION+' scene: '+meshes+' meshes, '+inst+' instanced parts, 26 doors, 25 hiding spots, 4 grounded items; rendered leaf transforms match collision at four animation angles.');
+`
+vm.runInContext(code,env);
+})().catch(e=>{console.error(e);process.exit(1)});

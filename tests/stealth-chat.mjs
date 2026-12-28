@@ -1,0 +1,50 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const moduleFromFile=async path=>import('data:text/javascript;base64,'+fs.readFileSync(new URL(path,import.meta.url)).toString('base64'));
+const {acousticDistance,stepRadius}=await moduleFromFile('../js/stealth.js');
+const {contactReply}=await moduleFromFile('../js/phone-dialogue.js');
+const corridor=['11111','10001','10101','10001','11111'];
+const d=(sx,sz,ex,ez,max=40,doors=[])=>acousticDistance(corridor,doors,4,sx,sz,ex,ez,max);
+assert.equal(d(-4,-4,4,-4),8);
+assert.equal(d(-4,0,4,0),16); // sound goes around wall instead of directly through it
+assert.equal(d(-4,0,4,0,9),Infinity);
+const door={x:-2,z:-4,sn:1,cs:0,angle:0};
+assert.equal(d(-4,-4,0,-4,40,[door]),12);
+door.angle=Math.PI/2;
+assert.equal(d(-4,-4,0,-4,40,[door]),4);
+assert.equal(acousticDistance(['111','101','111'],[],4,0,0,0,0,9),0);
+assert(stepRadius(true,'central')>stepRadius(false,'central')*2);
+assert(stepRadius(true,'lounge')<stepRadius(true,'central'));
+assert(stepRadius(true,'workshop')>stepRadius(true,'central'));
+const ctx={count:2,remaining:['Doodh','Press Tape'],nearest:'Doodh',room:'Control Annex',stamina:19,photos:3};
+assert.match(contactReply('editor','mission progress?',ctx),/2\/4/);
+assert.match(contactReply('editor','where is CCTV?',ctx),/Control Annex/);
+assert.match(contactReply('mummy','I am tired',ctx),/19%/);
+assert.match(contactReply('editor','he heard me',{...ctx,suspicious:true}),/investigating a noise/);
+assert.match(contactReply('group','where is camera?',ctx),/CCTV/);
+assert.match(contactReply('insider','camera?',ctx),/Control Annex/);
+assert.match(contactReply('editor','finish mission',{remaining:[],count:4}),/north exit/i);
+assert.match(contactReply('mummy','hello',{...ctx,stamina:100}),/Control Annex/);
+console.log('PASS acoustic routing, closed door attenuation, carpet and hard floor sound, eight contextual chat branches');
+import vm from 'node:vm';
+const code=fs.readFileSync(new URL('../js/game.js',import.meta.url),'utf8');
+const update=code.slice(code.indexOf('    function updateEnemy('),code.indexOf('    // 12. MINIMAP'));
+const noop=()=>{};
+const limb=()=>({rotation:{x:0,y:0,z:0}});
+const enemy={x:-4,z:0,yaw:0,state:'patrol',wpIdx:0,legL:limb(),legR:limb(),armL:{sh:limb()},armR:{sh:limb()},body:{rotation:{},position:{}},headGroup:limb(),root:{rotation:{},position:{set:noop}},glow:{color:{setHex:noop}},sparkleGroup:{rotation:{}},animPhase:0,stepTimer:10,hbTimer:10,subTimer:10,heardNoiseId:0};
+const player={x:4,z:0,elapsedTime:1,flashlightOn:false,sprinting:true};
+const el=()=>({style:{},classList:{add:noop,remove:noop}});
+const env={enemy,player,MAP:corridor,roomDoors:[],TILE:4,ROWS:5,COLS:5,acousticDistance,stepRadius,cctvActive:false,hasLOS:()=>false,voiceEngine:{updateSpatialVolume:noop,play:()=>false},elPosingBanner:el(),elDanger:el(),elSignalBars:Array.from({length:5},el),elSignalStatus:el(),showSubtitle:noop,triggerPhoneEvent:noop,sound:{playFootstep:noop,playHeartbeat:noop,playChaseSting:noop},VOICE_CONFIG:{},PATROL_POINTS:[[1,1]],_tmpW:{},_tmpG1:{},_tmpG2:{},gridToWorld:(r,c,w)=>Object.assign(w,{x:(c-2)*4,z:(r-2)*4}),worldToGrid:(x,z,g)=>Object.assign(g,{r:Math.floor(z/4+2.5),c:Math.floor(x/4+2.5)}),getNextStepBFS:()=>({r:1,c:1}),requestEnemyDoor:()=>false,collidesWall:()=>false,getRoomByCell:()=>({id:'central'}),triggerCapture:noop,lastFootstep:{id:1,x:4,z:0,time:1,radius:26},console};
+vm.createContext(env);
+vm.runInContext(update,env);
+env.updateEnemy(.016,1000);
+assert.equal(enemy.state,'investigate');assert.equal(enemy.targetX,4);assert.equal(enemy.targetZ,0);
+assert.equal(env.elSignalStatus.textContent,'SUSPICIOUS');
+player.x=0;player.z=4;player.elapsedTime=1.1;
+env.updateEnemy(.016,1100);assert.equal(enemy.targetX,4);assert.equal(enemy.targetZ,0); // no tracking when unheard
+player.x=4;player.z=0;enemy.state='patrol';enemy.x=-4;enemy.z=0;
+env.lastFootstep={id:2,x:4,z:0,time:1.1,radius:9};
+env.updateEnemy(.016,1100);assert.equal(enemy.state,'patrol'); // quiet walk cannot reach around wall
+env.lastFootstep={id:3,x:4,z:0,time:1.1,radius:26};player.inSafeRoom=true;
+env.updateEnemy(.016,1100);assert.equal(enemy.state,'patrol'); // safe room suppressed
+console.log('PASS actual enemy update: sprint investigation, last-known position, quiet walking, safe-room suppression');
