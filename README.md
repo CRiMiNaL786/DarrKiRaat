@@ -1,4 +1,4 @@
-# Darr Ki Raat — Raaz Mahal | V0.1.1
+# Darr Ki Raat — Raaz Mahal | V0.1
 Independent horror-comedy stealth game by CRiMiNaL786. Original character performances recorded by Amaan and processed for this version. No affiliation with any person, party, government body or other game.
 ## GitHub update
 1. Back up the current repository. Extract the contents of this ZIP and upload them into the existing repository root, replacing matching files. Keep all other existing files, including models, original music, ambience, art, CSS, and other JS.
