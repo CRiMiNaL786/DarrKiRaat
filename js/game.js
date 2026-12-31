@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import {CinematicDirector} from './cinematics.js?v=0.1.6';
 import {CHAPTERS,STATIONS,Campaign,loadCheckpoint,saveCheckpoint,MODES,normalizeMode} from './campaign.js?v=0.1.1';
-import {loadPreferences,savePreferences,CONTROL_IDS,orientation,pixelRatio,controlDimensions,effectiveLayout,defaultLayout,clampControl,intersects} from './settings.js?v=3.2';
+import {loadPreferences,savePreferences,CONTROL_IDS,orientation,controlDimensions,effectiveLayout,defaultLayout,clampControl,intersects} from './settings.js?v=0.1.7';
 import {EnemyTracker} from './tracker.js?v=3.0';
 import {acousticDistance,stepRadius} from './stealth.js?v=2.9';
 import {contactReply} from './phone-dialogue.js?v=0.1.1';
 import { CharacterAnimator, fitModel, ScareView } from './characters.js?v=0.1.6';
+import {AdaptiveResolution,partitionStaticScene} from './render-performance.js?v=0.1.7';
+import {CharacterDetail} from './character-detail.js?v=0.1.7';
+import {PalaceFog} from './palace-fog.js?v=0.1.7';
+import {PalaceNPCs} from './palace-npcs.js?v=0.1.7';
 let scareView = null;
 
     // =========================================================================
@@ -31,6 +35,18 @@ let scareView = null;
     const campaign=new Campaign(0),campaignStations=new Map();
     let checkpointStorage;try{checkpointStorage=window.localStorage;}catch{}
     const prefs=loadPreferences(checkpointStorage);
+    const adaptive=new AdaptiveResolution(prefs.graphics,isTouchCapable,window.devicePixelRatio||1);
+    let graphicsTier=adaptive.tier;
+    const palaceFog=new PalaceFog();
+    let palaceNPCs=null;
+    function applyRenderQuality(){
+      graphicsTier=adaptive.tier;
+      if(renderer){renderer.setPixelRatio(adaptive.ratio);renderer.setSize(window.innerWidth,window.innerHeight);}
+      applyPalacePBRQuality(graphicsTier);palaceFog.setTier(graphicsTier);
+      if(camera){camera.far=graphicsTier==='low'?48:56;camera.updateProjectionMatrix();}
+      if(scene?.fog)scene.fog.density=graphicsTier==='low'?.041:.034;
+      const dust=scene?.userData.dust;if(dust)dust.visible=graphicsTier!=='low';
+    }
     let mode=prefs.mode,profile=MODES[mode];
     campaign.setMode(mode);touchUIEnabled=prefs.touch;
     let checkpoint=loadCheckpoint(checkpointStorage,mode),checkpointSaved=true;
@@ -930,9 +946,11 @@ let scareView = null;
     const bfsVisited = new Int32Array(ROWS * COLS);
     const bfsParent = new Int32Array(ROWS * COLS);
     const bfsQueue = new Int32Array(ROWS * COLS);
-    let bfsStamp = 1;
+    let bfsStamp = 1, bfsLastKey = -1, bfsLastResult = null;
     function getNextStepBFS(sr, sc, tr, tc) {
       if (sr === tr && sc === tc) return null;
+      const key=((sr*COLS+sc)*ROWS+tr)*COLS+tc;if(key===bfsLastKey)return bfsLastResult;
+      bfsLastKey=key;bfsLastResult=null;
       bfsStamp++;
       let head = 0, tail = 0;
       const startIdx = sr * COLS + sc, targetIdx = tr * COLS + tc;
@@ -956,7 +974,7 @@ let scareView = null;
       if (!found) return null;
       let cur = targetIdx;
       while (bfsParent[cur] !== startIdx && bfsParent[cur] !== -1) cur = bfsParent[cur];
-      return { r: (cur / COLS) | 0, c: cur % COLS };
+      return bfsLastResult={ r: (cur / COLS) | 0, c: cur % COLS };
     }
 
     // =========================================================================
@@ -1331,6 +1349,7 @@ let scareView = null;
         this.glbGroup.position.y = 0;
         this.glbGroup.add(fitted);
         this.animator = new CharacterAnimator(gltf.scene, gltf.animations);
+        this.detail?.dispose();this.detail=new CharacterDetail(gltf.scene);
         this.animator.play('Idle');
         this.hasGLB = true;
         this.useGLB = true;
@@ -1419,9 +1438,9 @@ let scareView = null;
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x0a0f1f);
       // Reduced fog density so Dostman & corridors are clearly visible in torchlight
-      scene.fog = new THREE.FogExp2(0x0a0f1f, 0.034);
+      scene.fog = new THREE.FogExp2(0x0a0f1f, graphicsTier==='low'?.041:.034);
 
-      camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 56);
+      camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, graphicsTier==='low'?48:56);
       camera.up.set(0, 1, 0);
       camera.rotation.order = 'YXZ';
       camera.rotation.set(0, 0, 0, 'YXZ');
@@ -1431,7 +1450,7 @@ let scareView = null;
       renderer.shadowMap.enabled = false;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = prefs.brightness/100;
-      renderer.setPixelRatio(pixelRatio(prefs.graphics,window.devicePixelRatio||1));
+      renderer.setPixelRatio(adaptive.ratio);
       renderer.setSize(window.innerWidth, window.innerHeight);
       elContainer.appendChild(renderer.domElement);
 
@@ -1456,13 +1475,13 @@ let scareView = null;
       for(let i=0;i<140;i++){dustPos[i*3]=(Math.random()-.5)*3.2;dustPos[i*3+1]=(Math.random()-.5)*2.2;dustPos[i*3+2]=-1-Math.random()*5;}
       const dustGeo=new THREE.BufferGeometry();dustGeo.setAttribute('position',new THREE.BufferAttribute(dustPos,3));
       const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xffe2b0,size:.012,transparent:true,opacity:.45,depthWrite:false}));
-      camera.add(dust);scene.userData.dust=dust;
+      camera.add(dust);scene.userData.dust=dust;dust.visible=graphicsTier!=='low';
 
       const phases=[
         [18,'Constructing the mansion',()=>buildInstancedMansion()],
         [32,'Preparing rooms and furnishings',()=>{buildDetailedRooms();dressPalace();}],
-        [44,'Installing doors and security cameras',()=>{buildCupboards();buildRoomDoors();buildCCTV();sanitizeHideSpots();}],
-        [55,'Preparing missions and character rigs',()=>{buildCampaignStations();buildMitraman();amaanChar.init();}]
+        [44,'Installing doors and security cameras',()=>{buildCupboards();buildRoomDoors();buildCCTV();sanitizeHideSpots();partitionStaticScene(THREE,scene,[exitGate.door.parent,...missionItems.flatMap(t=>[t.mesh,t.support]),...roomDoors.flatMap(d=>d.leaves.map(l=>l.hinge)),recLedMesh,clockPendulum,...pressGearWheels]);}],
+        [55,'Preparing missions and character rigs',()=>{buildCampaignStations();buildMitraman();amaanChar.init();palaceNPCs=new PalaceNPCs({scene,roomBounds:ROOM_BOUNDS,gridToWorld,collidesWall,hasLOS});}]
       ];
       const finalize=()=>{
         drawMitramanFaceCanvas(document.getElementById('jumpscare-canvas'), true);
@@ -1480,6 +1499,7 @@ let scareView = null;
         }
         finalize();
         const models=await initGLTFLoaders(report);
+        palaceFog.register(scene);palaceFog.setTier(graphicsTier);
         report(99,'Finalizing scenes');await loadingFrame();
         return models;
       })();
@@ -1606,15 +1626,16 @@ let scareView = null;
       syncTouchUIButtons();
       if(relock&&gameState==='playing')requestLock();
     }
-    function drawCCTV(){
+    function drawCCTV(now=0){
       const aspect=camera.aspect;
       // Vertical phones get a wider vertical FOV; landscape retains a wide monitor view.
       const fov=aspect<1?Math.min(103,2*Math.atan(Math.tan(35*Math.PI/180)/aspect)*180/Math.PI):78;
       if(cctvCamera.aspect!==aspect||cctvCamera.fov!==fov){cctvCamera.aspect=aspect;cctvCamera.fov=fov;cctvCamera.updateProjectionMatrix();}
-      const old=hemiLight.intensity,sky=hemiLight.color.getHex(),ground=hemiLight.groundColor.getHex();
+      const old=hemiLight.intensity,sky=hemiLight.color.getHex(),ground=hemiLight.groundColor.getHex(),fogDensity=scene.fog.density;
+      scene.fog.density=.034;
       // Low-light sensor exposure is render-only. It never changes the player's torch.
       hemiLight.intensity=1.55;hemiLight.color.setHex(0xb4c9d0);hemiLight.groundColor.setHex(0x6b7777);
-      try{renderer.render(scene,cctvCamera);}finally{hemiLight.intensity=old;hemiLight.color.setHex(sky);hemiLight.groundColor.setHex(ground);}
+      try{renderPalace(cctvCamera,now,true);}finally{hemiLight.intensity=old;hemiLight.color.setHex(sky);hemiLight.groundColor.setHex(ground);scene.fog.density=fogDensity;}
       document.getElementById('cctv-time').textContent=formatTime(player.elapsedTime);
 
     }
@@ -1803,7 +1824,7 @@ let scareView = null;
       const profile=palacePBRProfiles[kind]||palacePBRProfiles.matte;
       const mat=new THREE.MeshStandardMaterial({roughness:profile.rough,metalness:profile.metal,...options});
       const entry={mat,kind,profile};palacePBRMaterials.push(entry);
-      applyPalacePBRMaterial(entry,typeof prefs==='undefined'?'medium':prefs.graphics);
+      applyPalacePBRMaterial(entry,typeof graphicsTier!=='undefined'?graphicsTier:typeof prefs==='undefined'?'medium':prefs.graphics);
       return mat;
     }
     function applyPalacePBRQuality(quality){
@@ -1863,8 +1884,12 @@ let scareView = null;
         palaceObstacles.get(key).push(o);
       }
     }
+    let lastLightKey="",lastLightTime=-Infinity;
     function updatePalaceLights(now) {
       const dark=campaign.blackout&&['playing','phone','paused'].includes(gameState);
+      const lightKey=gameState+'|'+dark+'|'+(cctvActive?cctvIndex:'player');
+      if(lightKey===lastLightKey&&now-lastLightTime<100)return;
+      lastLightKey=lightKey;lastLightTime=now;
       const ambientDim=gameState==='playing'&&player.elapsedTime<ambientDimUntil&&!player.inSafeRoom ? .78 : 1;
       hemiLight.intensity=dark?.10:.72*ambientDim;
       if(dark){palaceLights.forEach(l=>l.intensity=0);return;}
@@ -3294,6 +3319,7 @@ let scareView = null;
       enemy.glbContainer.clear();
       enemy.glbContainer.add(fitted);
       enemy.animator = new CharacterAnimator(gltf.scene, gltf.animations);
+      enemy.detail?.dispose();enemy.detail=new CharacterDetail(gltf.scene);
       enemy.animator.play('Idle');
       enemy.clips = gltf.animations || [];
       enemy.hasGLB = true;
@@ -3639,7 +3665,7 @@ let scareView = null;
       if(state!=='playing'&&gameState==='playing')clearMovement();
       if(state!=='playing'&&campaign.action)cancelTimedTask(false);
       if(state!=='phone'){clearTimeout(callTimer);callTimer=null;}
-      gameState = state;if(state==='menu'){voiceEngine.stop();refreshCampaignMenu();}if(state!=='menu'&&state!=='paused'&&editLayout)closeLayout(false);
+      gameState = state;palaceNPCs?.setActive(['playing','paused','phone'].includes(state));adaptive.reset();if(state==='menu'){voiceEngine.stop();refreshCampaignMenu();}if(state!=='menu'&&state!=='paused'&&editLayout)closeLayout(false);
       sound.setMode(state==='chapter'?'paused':state==='cinematic'?(cinematic?.kind==='outro'?'victory':'playing'):state);
       document.getElementById('screen-chapter').classList.toggle('hidden',state!=='chapter');
       elDisclaimer.classList.toggle('hidden', state !== 'disclaimer');
@@ -3774,7 +3800,7 @@ let scareView = null;
       if(found)return found.spot.kind==='table'
         ? {type:'hide',label:'[E] Hide under table',btnLabel:'↘ HIDE UNDER TABLE',obj:found}
         : {type:'hide',label:'[E] Hide in cupboard',btnLabel:'🚪 HIDE IN CUPBOARD',obj:found};
-      return decoyInteraction();
+      return decoyInteraction() || palaceNPCs?.interaction(player,enemy) || null;
     }
 
     function handleUseAction() {
@@ -3791,6 +3817,8 @@ let scareView = null;
         interactCampaign(target.obj);
       } else if(target.type==='cancel_task'){
         cancelTimedTask();
+      } else if(target.type==='npc'){
+        showToast(target.obj.name+' · '+target.obj.line);sound.playClick();
       } else if(target.type==='decoy'){
         missionNoise(target.obj.x,target.obj.z,24,'decoy');campaign.cooldown=12;
         sound.playClick();sound.tone(900,'triangle',.22,.16,360);showToast('Distraction activated · move away quietly!');
@@ -4194,7 +4222,7 @@ let scareView = null;
 
       enemy.root.position.set(enemy.x, 0, enemy.z);
       enemy.root.rotation.y = enemy.yaw;
-      if(enemy.useGLB&&enemy.animator){
+      if(enemy.useGLB&&enemy.animator&&(typeof cctvActive==='undefined'||(cctvActive?Math.hypot(cctvCamera.position.x-enemy.x,cctvCamera.position.z-enemy.z)<60:dist<60))){
         const speech=voiceEngine.mouthAmount(now);
         const inMotion=actualEnemySpeed>.22;
         const state=inMotion?(enemy.state==='chase'?'Run':'Walk'):stationary==='taunt'||speech>.16?'Speak':stationary==='scan'?'LookAround':'Idle';
@@ -4236,8 +4264,13 @@ let scareView = null;
     // =========================================================================
     // 12. MINIMAP & FULL PAUSE BLUEPRINT MAP
     // =========================================================================
+    let minimapBase=null,minimapGate=null,lastMinimap=-Infinity;
     function drawMinimap(now) {
-      const ctx = minimapCtx, cell = 115 / COLS;
+      if(now-lastMinimap<83)return;lastMinimap=now;
+      const cell=115/COLS;
+      if(!minimapBase){minimapBase=document.createElement('canvas');minimapBase.width=minimapBase.height=115;}
+      if(minimapGate!==exitGate.unlocked){
+      minimapGate=exitGate.unlocked;const ctx=minimapBase.getContext('2d');
       ctx.fillStyle = '#09090b'; ctx.fillRect(0, 0, 115, 115);
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
@@ -4248,6 +4281,8 @@ let scareView = null;
           else { const room=getRoomByCell(r,c);ctx.fillStyle=room.id==='central'?'#111318':room.mapColor;ctx.fillRect(c*cell,r*cell,cell,cell); }
         }
       }
+      }
+      const ctx=minimapCtx;ctx.drawImage(minimapBase,0,0);
       drawDoorMarkers(ctx,cell);
       ctx.fillStyle = '#fbbf24';
       (profile.clues?activeCampaignTargets():[]).forEach(t => {
@@ -4326,16 +4361,38 @@ let scareView = null;
       });
     }
 
+    let lastRender=0,renderedState='',lastHudUpdate=-Infinity;
+    // Do not submit the distant skinned actor to the GPU. This does not change AI.
+    function renderPalace(view,now,cctv=false){
+      const dist=root=>root.position.distanceTo(view.position);
+      if(graphicsTier!=='high'||gameState!=='paused'&&gameState!=='phone'){
+        amaanChar.detail?.update(graphicsTier==='high'&&amaanChar.root.visible,dist(amaanChar.root));
+        enemy.detail?.update(graphicsTier==='high',dist(enemy.root));
+      }
+      palaceFog.update(view,now,!cctv&&torchSpot.intensity>1,gameState==='playing'&&!cctv);
+      const visible=enemy.root.visible;
+      if(dist(enemy.root)>view.far+4)enemy.root.visible=false;
+      try{renderer.render(scene,view);}finally{enemy.root.visible=visible;}
+    }
     function animate(now = 0) {
       requestAnimationFrame(animate);
       const rawDt=Math.max(0,(now-lastTime)/1000);
       const dt = Math.min(0.05, rawDt);
       lastTime = now;
       if(gameState==='cinematic'&&cinematic?.active){
+        palaceFog.uniforms.palaceFogActive.value=0;
         try{cinematic.draw(rawDt,now,camera.aspect);}catch(e){console.warn('Cinematic rendering fallback',e);cinematic.finish();}
         return;
       }
       if(gameState==='loading')return;
+      if(gameState==='playing'&&adaptive.sample(rawDt)){
+        renderer.setPixelRatio(adaptive.ratio);renderer.setSize(window.innerWidth,window.innerHeight);
+      }
+      // Static menus and overlays do not require a 60/120 Hz GPU workload.
+      const stateChanged=renderedState!==gameState;const interval=gameState==='menu'?1000/30:['paused','phone','chapter','gameover','victory'].includes(gameState)?1000/12:0;
+      if(!stateChanged&&interval&&now-lastRender<interval)return;
+      const visualDt=interval?Math.min(.1,(now-lastRender)/1000):dt;
+      lastRender=now;renderedState=gameState;
 
       if (recLedMesh) recLedMesh.visible = !campaign.blackout&&Math.floor(now / 500) % 2 === 0;
       updateBrewVisual(now);
@@ -4357,9 +4414,11 @@ let scareView = null;
         updatePlayer(dt, now);
         updateEnemy(dt, now);
         if(gameState==='playing'){tickCampaign(dt,now);sound.setThreat(enemy.state);}
-        if(gameState==='cinematic')return;
-        updateCompass();
+        if(gameState!=='playing')return;
+        palaceNPCs?.update(dt,player,enemy,cctvActive?cctvCamera.position:camera.position);
         if(minimapEnabled())drawMinimap(now);
+        if(now-lastHudUpdate>=80||stateChanged){
+        lastHudUpdate=now;updateCompass();
 
         const pct = Math.round(player.stamina);
         elStaminaBar.style.width = pct + '%';
@@ -4378,14 +4437,15 @@ let scareView = null;
           elUseBtnLabel.textContent = '✋ USE / HIDE';
           elTouchUse.className = 'ergo-btn w-full py-2.5 px-2 text-[11px] tracking-wide';
         }
+        }
       } else if (gameState === 'menu' || gameState === 'disclaimer') {
         const mobile=camera.aspect<.85,drift=Math.sin(now*.00027)*.19;
         amaanChar.root.visible=true;
         amaanChar.root.position.set(-.77,0,39.25);
         amaanChar.root.rotation.y=Math.PI+.21;
-        amaanChar.updateAnim(dt,false,false,now);
+        amaanChar.updateAnim(visualDt,false,false,now);
         enemy.root.position.set(.68,0,36.9);enemy.root.rotation.y=-.15+Math.sin(now*.00065)*.08;
-        if(enemy.useGLB&&enemy.animator){enemy.animator.update(dt,'Idle');enemy.animator.updateFace(dt,0);}
+        if(enemy.useGLB&&enemy.animator){enemy.animator.update(visualDt,'Idle');enemy.animator.updateFace(visualDt,0);}
         camera.up.set(0,1,0);
         camera.position.set(.62+drift,1.46,42.3);
         camera.lookAt(mobile?-.06:-1.05,mobile?.72:1.17,37.5);
@@ -4394,9 +4454,9 @@ let scareView = null;
 
       updatePalaceLights(now);
       if(gameState==='disclaimer')return;
-      if (gameState === "jumpscare" && scareView) scareView.draw(renderer, dt, camera.aspect);
-      else if(cctvActive&&gameState==='playing')drawCCTV();
-      else renderer.render(scene, camera);
+      if (gameState === "jumpscare" && scareView){palaceFog.uniforms.palaceFogActive.value=0;scareView.draw(renderer, dt, camera.aspect);}
+      else if(cctvActive&&gameState==='playing')drawCCTV(now);
+      else renderPalace(camera,now);
     }
 
     // =========================================================================
@@ -4722,9 +4782,8 @@ let scareView = null;
           });
         }
         document.getElementById(tag+'-graphics').addEventListener('change',e=>{
-          if(!['low','medium','high'].includes(e.target.value))return;prefs.graphics=e.target.value;savePrefs();
-          if(renderer){renderer.setPixelRatio(pixelRatio(prefs.graphics,window.devicePixelRatio||1));renderer.setSize(window.innerWidth,window.innerHeight);}
-          applyPalacePBRQuality(prefs.graphics);
+          if(!['auto','low','medium','high'].includes(e.target.value))return;prefs.graphics=e.target.value;savePrefs();
+          adaptive.select(prefs.graphics);applyRenderQuality();
           syncPreferencesUI();
         });
       }

@@ -35,7 +35,7 @@
   <!-- Startup begins visible before the module graph and external assets load. -->
   <main id="screen-loading" aria-label="Loading Darr Ki Raat">
     <div class="loading-art" aria-hidden="true"></div>
-    <header class="loading-top"><span><i></i> REC SYSTEM</span><span>V0.1 · RAAZ MAHAL</span></header>
+    <header class="loading-top"><span><i></i> REC SYSTEM</span><span>V0.1.7 · RAAZ MAHAL</span></header>
     <section class="loading-content">
       <div class="loading-kicker">RAAZ MAHAL</div>
       <h1>DARR KI<br><em>RAAT</em></h1>
@@ -97,7 +97,7 @@
     <div class="entry-art" aria-hidden="true"></div>
     <header class="entry-top">
       <span class="entry-rec"><i></i> NIGHT DESK</span>
-      <span>V0.1</span>
+      <span>V0.1.7</span>
     </header>
     <section class="entry-content">
       <div class="entry-chapter"><span></span> RAAZ MAHAL</div>
@@ -117,7 +117,7 @@
   <!-- 2. MAIN MENU SCREEN: live in-engine cinematic backdrop -->
   <main id="screen-menu" class="hidden">
     <div class="menu-filmgrain" aria-hidden="true"></div>
-    <header class="menu-top"><span class="menu-record"><i></i> REC <span>00:00</span></span><span class="menu-version">V0.1 · RAAZ MAHAL</span></header>
+    <header class="menu-top"><span class="menu-record"><i></i> REC <span>00:00</span></span><span class="menu-version">V0.1.7 · RAAZ MAHAL</span></header>
     <section class="menu-content">
       <div class="menu-heading">
         <div class="menu-chapter">RAAZ MAHAL</div>
@@ -145,7 +145,7 @@
   <div class="setting-row"><label for="menu-voice">VOICE VOLUME</label><output id="menu-voice-value">100%</output></div><input type="range" id="menu-voice" min="0" max="100" value="100">
   <div class="setting-row"><label for="menu-effects">SOUND EFFECTS</label><output id="menu-effects-value">100%</output></div><input type="range" id="menu-effects" min="0" max="100" value="100">
   <div class="setting-row"><label for="menu-sensitivity">LOOK SENSITIVITY</label><output id="menu-sensitivity-value">100%</output></div><input type="range" id="menu-sensitivity" min="50" max="180" value="100">
-  <label class="setting-row" for="menu-graphics">GRAPHICS RESOLUTION <select id="menu-graphics"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
+  <label class="setting-row" for="menu-graphics">GRAPHICS QUALITY <select id="menu-graphics"><option value="auto" selected>Auto · smooth</option><option value="low">Low · battery</option><option value="medium">Medium · mist</option><option value="high">High · HD / mist</option></select></label>
   <button id="menu-minimap" type="button" class="mkr32-setting-btn">MINIMAP: ON</button>
   <button id="menu-layout" type="button" class="mkr32-setting-btn">CUSTOMIZE CONTROLS</button>
 </div>
@@ -439,7 +439,7 @@
   <div class="setting-row"><label for="pause-voice">VOICE VOLUME</label><output id="pause-voice-value">100%</output></div><input type="range" id="pause-voice" min="0" max="100" value="100">
   <div class="setting-row"><label for="pause-effects">SOUND EFFECTS</label><output id="pause-effects-value">100%</output></div><input type="range" id="pause-effects" min="0" max="100" value="100">
   <div class="setting-row"><label for="pause-sensitivity">LOOK SENSITIVITY</label><output id="pause-sensitivity-value">100%</output></div><input type="range" id="pause-sensitivity" min="50" max="180" value="100">
-  <label class="setting-row" for="pause-graphics">GRAPHICS RESOLUTION <select id="pause-graphics"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
+  <label class="setting-row" for="pause-graphics">GRAPHICS QUALITY <select id="pause-graphics"><option value="auto" selected>Auto · smooth</option><option value="low">Low · battery</option><option value="medium">Medium · mist</option><option value="high">High · HD / mist</option></select></label>
   <button id="pause-minimap" type="button" class="mkr32-setting-btn">MINIMAP: ON</button>
   <button id="pause-layout" type="button" class="mkr32-setting-btn">CUSTOMIZE CONTROLS</button>
 </div><button id="btn-pause-menu" class="w-full py-3 rounded-xl bg-red-950/60 hover:bg-red-900/70 border border-red-800 text-red-200 font-bold text-xs">
@@ -557,6 +557,6 @@
     <div class="cine-progress-track" aria-hidden="true"><div id="cine-progress"></div></div>
     <div id="cine-fade" aria-hidden="true"></div>
   </section>
-  <script type="module" src="./js/game.js?v=0.1.6-motion"></script>
+  <script type="module" src="./js/game.js?v=0.1.7-performance"></script>
 </body>
 </html>
