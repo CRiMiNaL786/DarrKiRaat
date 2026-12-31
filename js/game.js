@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import {CinematicDirector} from './cinematics.js?v=0.1.1';
+import {CinematicDirector} from './cinematics.js?v=0.1.6';
 import {CHAPTERS,STATIONS,Campaign,loadCheckpoint,saveCheckpoint,MODES,normalizeMode} from './campaign.js?v=0.1.1';
 import {loadPreferences,savePreferences,CONTROL_IDS,orientation,pixelRatio,controlDimensions,effectiveLayout,defaultLayout,clampControl,intersects} from './settings.js?v=3.2';
 import {EnemyTracker} from './tracker.js?v=3.0';
 import {acousticDistance,stepRadius} from './stealth.js?v=2.9';
 import {contactReply} from './phone-dialogue.js?v=0.1.1';
-import { CharacterAnimator, fitModel, ScareView } from './characters.js?v=0.1.5';
+import { CharacterAnimator, fitModel, ScareView } from './characters.js?v=0.1.6';
 let scareView = null;
 
     // =========================================================================
@@ -1346,7 +1346,7 @@ let scareView = null;
           this.glbGroup.position.y = 0;
           const tired=gameState==='playing'&&player.exhausted;
           const state=moving?(sprinting?'Run':tired&&this.animator.find('RecoverWalk')?'RecoverWalk':'Walk'):tired&&this.animator.find('Recover')?'Recover':'Idle';
-          this.animator.update(dt,state,moving?Math.max(.65,Math.min(1.55,actualSpeed/(sprinting?5.6:3.2))):1);
+          this.animator.update(dt,state,moving?Math.max(.65,Math.min(1.55,actualSpeed/(sprinting?5.6:3.2))):1,{speed:actualSpeed,expression:gameState==='playing'&&enemy?.state==='chase'?'fear':tired?'tired':sprinting?'effort':undefined,lookYaw:gameState==='playing'?Math.atan2(Math.sin(player.yaw+Math.PI-this.root.rotation.y),Math.cos(player.yaw+Math.PI-this.root.rotation.y))*.65:0,lookPitch:gameState==='playing'?player.pitch*.24:0});
           this.animator.updateFace(dt,voiceEngine.mouthAmount(now,'Amaan'));
           return;
         }
@@ -4038,7 +4038,7 @@ let scareView = null;
       if (enemy.state === 'posing') {
         const stage=Math.min(2,Math.floor(Math.max(0,profile.stun-enemy.poseTimer)/(profile.stun/3)));
         if (enemy.useGLB && enemy.animator) {
-          enemy.animator.update(dt, ['PoseNamaste','PoseWave','PoseVictory'][stage],1);
+          enemy.animator.update(dt, ['PoseNamaste','PoseWave','PoseVictory'][stage],1,{speed:0,expression:'pose'});
           enemy.animator.updateFace(dt,voiceEngine.mouthAmount(now));
         }
         enemy.poseTimer -= dt;
@@ -4199,7 +4199,8 @@ let scareView = null;
         const inMotion=actualEnemySpeed>.22;
         const state=inMotion?(enemy.state==='chase'?'Run':'Walk'):stationary==='taunt'||speech>.16?'Speak':stationary==='scan'?'LookAround':'Idle';
         const cadence=inMotion?Math.max(.6,Math.min(1.55,actualEnemySpeed/(state==='Run'?4.9:2.4))):1;
-        enemy.animator.update(dt,state,cadence);
+        const visibleLook=enemy.state==='chase'&&tracker.last?Math.atan2(tracker.last.x-enemy.x,tracker.last.z-enemy.z)-enemy.yaw:0;
+        enemy.animator.update(dt,state,cadence,{speed:actualEnemySpeed,expression:enemy.state==='chase'?'pursuit':['investigate','search'].includes(enemy.state)?'suspicious':undefined,lookYaw:Math.atan2(Math.sin(visibleLook),Math.cos(visibleLook))});
         enemy.animator.updateFace(dt,speech);
       }
 

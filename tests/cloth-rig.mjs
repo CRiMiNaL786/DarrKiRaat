@@ -31,14 +31,14 @@ for(const [modelName,expected,height] of [['amaan',6,1.75],['mitraman',8,2.15]])
   let changedMeshes=0,affectedVertices=0,restError=0;
   for(let n=0;n<meshes.length;n++){
     const m=meshes[n],g=m.geometry,skin=g.attributes.skinIndex,w=g.attributes.skinWeight;
-    if(g!==original[n]){
+    if(g!==original[n]&&m.skeleton.bones.some(b=>b.name.startsWith('RaazCloth_'))){
       changedMeshes++;
       for(let i=0;i<skin.count;i++){
         const ids=[skin.getX(i),skin.getY(i),skin.getZ(i),skin.getW(i)];
         const ww=[w.getX(i),w.getY(i),w.getZ(i),w.getW(i)];
         assert.ok(Math.abs(ww.reduce((a,b)=>a+b,0)-1)<1e-5);
         assert.ok(ids.every(id=>id>=0&&id<m.skeleton.bones.length));
-        if(ids.some((id,k)=>id>=20&&ww[k]>0))affectedVertices++;
+        if(ids.some((id,k)=>m.skeleton.bones[id]?.name.startsWith('RaazCloth_')&&ww[k]>0))affectedVertices++;
       }
     }
     for(let i=0;i<base[n].length;i++)restError=Math.max(restError,point(m,i).distanceTo(base[n][i]));

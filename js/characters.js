@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { installClothRig } from './cloth-rig.js?v=0.1.5';
+import { installMotionRig, gaitKind } from './motion-rig.js?v=0.1.6';
+import { installExpressionRig, expressionForState } from './expression-rig.js?v=0.1.6';
 
 // External models are always kept in-place. Navigation and collision remain in game.js.
 export class CharacterAnimator {
@@ -8,6 +10,9 @@ export class CharacterAnimator {
     this.model = model;
     this.clips = clips;
     this.cloth = installClothRig(model);
+    this.motion = installMotionRig(model);
+    this.expression = installExpressionRig(model);
+    this.intent = {};
     this.mixer = new THREE.AnimationMixer(model);
     this.actions = new Map();
     for (const clip of clips) this.actions.set(clip.name.trim().toLowerCase(), this.mixer.clipAction(clip));
@@ -43,7 +48,10 @@ export class CharacterAnimator {
     // Cancel obsolete fade tails, and never stop an action that has been reused.
     for(const [action] of this.fading)if(action!==previous&&action!==next){action.stop();this.fading.delete(action);}
     this.fading.delete(next);
+    const synchronized=this.motion&&previous&&gaitKind(previous.getClip().name)&&gaitKind(next.getClip().name)&&!once;
+    const phase=synchronized?(previous.time/previous.getClip().duration)%1:0;
     next.reset();
+    if(synchronized)next.time=phase*next.getClip().duration;
     next.enabled = true;
     next.setEffectiveTimeScale(1);
     next.setEffectiveWeight(1);
@@ -61,14 +69,19 @@ export class CharacterAnimator {
     if (!this.play(name, true, true)) return;
     this.oneShot = this.current.getClip().duration;
   }
-  update(dt, state, cadence=1) {
+  update(dt, state, cadence=1, intent={}) {
+    this.motion?.restore();
+    this.intent=intent;
     if (this.oneShot > 0) this.oneShot = Math.max(0, this.oneShot - dt);
     else this.play(state);
-    const target=this.oneShot>0?1:Math.max(.55,Math.min(1.8,cadence));
-    this.rate+=(target-this.rate)*Math.min(1,dt*9);
+    const clip=this.current?.getClip(),kind=gaitKind(clip?.name);
+    const cycles=this.motion?.prepare(dt,kind,intent);
+    const target=this.oneShot>0?1:kind&&this.motion?Math.max(.55,Math.min(2.7,cycles*clip.duration)):Math.max(.55,Math.min(1.8,cadence));
+    this.rate+=(target-this.rate)*(1-Math.exp(-dt*12));
     if(this.current)this.current.setEffectiveTimeScale(this.rate);
+    if(kind&&this.motion)for(const action of this.fading.keys())if(gaitKind(action.getClip().name))action.setEffectiveTimeScale(this.rate*action.getClip().duration/clip.duration);
     this.mixer.update(dt);
-    const clip=this.current?.getClip();
+    if(this.motion)this.motion.apply(dt,kind,clip?this.current.time/clip.duration:0,intent);
     this.cloth?.update(dt,clip?.name,this.current?.time,clip?.duration);
     for(const [action,time] of this.fading){
       if(time<=dt){if(action!==this.current)action.stop();this.fading.delete(action);}
@@ -78,6 +91,10 @@ export class CharacterAnimator {
   // The new rig keeps jaw and eyelid joints independent of the body mixer.
   // Speech amount comes from the game's actual voice analyser where available.
   updateFace(dt, speech=0) {
+    if(this.expression){
+      const mood=this.intent.expression||expressionForState(this.current?.getClip().name);
+      this.expression.update(dt,speech,mood,this.motion?.look||0);return;
+    }
     this.jawAmount+=(Math.max(0,Math.min(1,speech))-this.jawAmount)*Math.min(1,dt*(speech>this.jawAmount?24:14));
     if(this.jaw&&this.jawRest){
       this.faceQuat.setFromAxisAngle(this.faceAxis,.24*this.jawAmount);
@@ -91,7 +108,7 @@ export class CharacterAnimator {
       bone.scale.copy(rest);bone.scale.y*=1-.91*blink;
     }
   }
-  dispose() { this.cloth?.reset(); this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.model); }
+  dispose() { this.motion?.reset(); this.cloth?.reset(); this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.model); }
 }
 
 export function fitModel(model, height) {
@@ -131,7 +148,7 @@ export class ScareView {
   }
   draw(renderer, dt, aspect) {
     this.elapsed+=dt;
-    this.animator.update(dt,'Attack');this.animator.updateFace(dt,.65*Math.sin(Math.min(1,this.elapsed/.8)*Math.PI));
+    this.animator.update(dt,'Attack',1,{expression:'pursuit'});this.animator.updateFace(dt,.65*Math.sin(Math.min(1,this.elapsed/.8)*Math.PI));
     const p=Math.min(1,this.elapsed/.65);
     this.camera.aspect=aspect;
     this.camera.position.set(this.focus.x+Math.sin(this.elapsed*53)*.016,this.focus.y+Math.cos(this.elapsed*41)*.016,this.focus.z+1.04-.38*p);

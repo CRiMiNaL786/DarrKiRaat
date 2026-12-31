@@ -233,7 +233,7 @@ export class CinematicDirector{
   const root=who.root;root.position.set(s.x,s.y,s.z);root.rotation.set(0,s.yaw,0);root.visible=s.visible;
   if(!s.visible)return;
   if(who.useGLB&&who.animator&&who.animator.actions.size){
-   who.animator.update(dt,s.anim,s.speed>0?clamp(s.speed/(s.anim==='Run'?4.9:2.4),.65,1.55):1);
+   who.animator.update(dt,s.anim,s.speed>0?clamp(s.speed/(s.anim==='Run'?4.9:2.4),.65,1.55):1,{speed:s.speed||0,expression:s.anim==='Run'?(isEnemy?'pursuit':'fear'):undefined});
    who.animator.updateFace(dt,Math.max(this.voiceEngine.mouthAmount(now,isEnemy?'Dostman':'Amaan'),s.anim==='Speak'?.20+Math.sin(now*.012)*.15:0));
   } else if(!isEnemy){
    who.updateAnim(dt,s.speed>0,s.anim==='Run',now,s.speed);
