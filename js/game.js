@@ -517,6 +517,15 @@ let scareView = null;
         g.strokeStyle = '#2d180d'; g.lineWidth = 2; g.strokeRect(x + 16, 318, 36, 160);
       }
       g.fillStyle = '#24130a'; g.fillRect(0, 492, 512, 20);
+      // Fine worn plaster pores and subtle walnut grain complement the normal map.
+      for(let i=0;i<1300;i++){
+        const x=(i*73.137)%512,y=32+(i*137.41)%250;
+        g.fillStyle=i%2?'rgba(50,42,35,.045)':'rgba(255,249,230,.05)';g.fillRect(x,y,1+(i%3),1);
+      }
+      for(let x=1;x<512;x+=2){
+        const a=Math.sin(x*.51)*.055+Math.sin(x*1.91)*.04;
+        g.fillStyle=a>0?`rgba(220,164,99,${a})`:`rgba(21,12,8,${-a})`;g.fillRect(x,298,1,193);
+      }
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
       return tex;
     }
@@ -1636,6 +1645,170 @@ let scareView = null;
       workshop:['#546862','#292f30','industrial',0x74877a],
       annex:['#4f5e70','#272e38','industrial',0x6c86a6]
     };
+    // Original procedural PBR surface library. Maps are linear data, not sRGB
+    // color textures. Each surface family shares its normal and packed R/M map.
+    const palacePBRMaps=new Map();
+    const palacePBRMaterials=[];
+    let palaceReflection=null;
+    const palacePBRProfiles={
+      wall:      {rough:.80,metal:0,scale:.82,packedMetal:true,size:256,reflect:.08},
+      marble:    {rough:.48,metal:0,scale:.46,reflect:.12},
+      wood:      {rough:.62,metal:0,scale:.68},
+      check:     {rough:.46,metal:0,scale:.55,reflect:.10},
+      industrial:{rough:.73,metal:.14,scale:.68,packedMetal:true,reflect:.14},
+      pavers:    {rough:.86,metal:0,scale:.90},
+      carpet:    {rough:.94,metal:0,scale:.52},
+      door:      {rough:.60,metal:0,scale:.72,size:256},
+      walnut:    {rough:.60,metal:0,scale:.68},
+      cloth:     {rough:.94,metal:0,scale:.44},
+      metal:     {rough:.46,metal:.72,scale:.30,reflect:.32},
+      painted:   {rough:.70,metal:.18,scale:.28,reflect:.12},
+      ceramic:   {rough:.38,metal:0,scale:.10,reflect:.12},
+      matte:     {rough:.84,metal:0},
+      paper:     {rough:.96,metal:0},
+      ceiling:   {rough:.94,metal:0},
+      plaster:   {rough:.88,metal:0,scale:.46}
+    };
+    const clampPBR=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
+    // Periodic integer-frequency noise avoids obvious seams at the UV boundary.
+    function pbrGrain(u,v){
+      return .48*Math.sin(2*Math.PI*(19*u+11*v))+.30*Math.sin(2*Math.PI*(37*u-23*v))+.22*Math.sin(2*Math.PI*(61*u+43*v));
+    }
+    function pbrGroove(t,count,halfWidth){
+      const f=t*count-Math.floor(t*count);
+      return 1-clampPBR(Math.min(f,1-f)/halfWidth);
+    }
+    function pbrRectRim(x,y,l,t,w,h,thick){
+      if(x<l-thick||x>l+w+thick||y<t-thick||y>t+h+thick)return 0;
+      const distance=Math.min(Math.abs(x-l),Math.abs(x-l-w),Math.abs(y-t),Math.abs(y-t-h));
+      return 1-clampPBR(distance/thick);
+    }
+    function palaceSurfaceSample(kind,u,v){
+      // Canvas albedo is top-down; DataTexture is uploaded bottom-up.
+      const y=1-v,n=pbrGrain(u,y),tau=2*Math.PI;
+      let height=.006*n,rough=.8,metal=0;
+      if(kind==='wall'){
+        const yy=y*512,xx=u*512;
+        if(yy>=296){
+          const seam=pbrGroove(u,8,.057),x=xx%64;
+          const panel=pbrRectRim(x,yy,12,314,44,168,2.8);
+          const inset=pbrRectRim(x,yy,16,318,36,160,2.2);
+          height=.018*Math.sin(tau*(67*u+.10*Math.sin(tau*3*y)))+.004*n-.055*seam+.040*panel-.020*inset;
+          rough=.59+.09*n;
+        }else{
+          height=.007*n+.005*Math.sin(tau*(9*u+5*y));
+          rough=.86+.06*n;
+        }
+        if((yy>=24&&yy<30)||(yy>=286&&yy<296)){
+          height=.025+.004*n;rough=.38+.06*n;metal=.58;
+        }
+        if(yy<24||yy>492){height=.016+.004*n;rough=.7;}
+      }else if(kind==='wood'){
+        // Existing boards: 32px courses with staggered 128px end joins.
+        const row=Math.floor(y*8);
+        const seam=Math.max(pbrGroove(y,8,.045),pbrGroove(u+(row%2?.25:0),2,.018));
+        const grain=Math.sin(tau*(62*y+.55*Math.sin(tau*3*u)))+.3*Math.sin(tau*(91*y+2*u));
+        height=.008*grain+.003*n-.055*seam;rough=.56+.18*seam+.06*n;
+      }else if(kind==='marble'||kind==='check'||kind==='pavers'||kind==='industrial'){
+        const tiles=kind==='industrial'?2:4;
+        const groove=Math.max(pbrGroove(u,tiles,.038),pbrGroove(y,tiles,.038));
+        const veins=Math.sin(tau*(5*u+7*y+.9*Math.sin(tau*(2*u-y))));
+        if(kind==='marble'){height=.003*n+.003*veins-.047*groove;rough=.43+.10*Math.abs(veins)+.35*groove+.035*n;}
+        if(kind==='check'){height=.004*n-.052*groove;rough=.40+.38*groove+.045*n;}
+        if(kind==='pavers'){height=.015*n+.008*veins-.065*groove;rough=.83+.11*groove+.045*n;}
+        if(kind==='industrial'){height=.012*n-.045*groove;rough=.72+.15*groove+.08*n;metal=.20*(1-groove);}
+      }else if(kind==='door'){
+        const xx=u*256,yy=y*640;
+        const rim=Math.max(...[[31,35,194,250],[31,307,194,128],[31,457,194,148]].map(([l,t,w,h])=>pbrRectRim(xx,yy,l,t,w,h,4)));
+        const inset=Math.max(...[[44,48,168,224],[44,320,168,102],[44,470,168,122]].map(([l,t,w,h])=>pbrRectRim(xx,yy,l,t,w,h,3)));
+        height=.008*Math.sin(tau*(67*u+.12*Math.sin(tau*y*2)))+.004*n+.036*rim-.028*inset;
+        rough=.54+.12*Math.abs(n)+.12*rim;
+      }else if(kind==='walnut'){
+        height=.012*Math.sin(tau*(37*u+.33*Math.sin(tau*2*y)))+.006*Math.sin(tau*(61*u+3*y))+.002*n;
+        rough=.57+.09*n;
+      }else if(kind==='carpet'||kind==='cloth'){
+        const threads=Math.sin(tau*42*u)*Math.sin(tau*42*y);
+        height=.011*threads+.003*n;rough=.91+.055*threads+.025*n;
+      }else if(kind==='metal'||kind==='painted'){
+        const brush=Math.sin(tau*(57*y+2*u))*.6+.4*n;
+        height=.0035*brush;rough=(kind==='metal'?.43:.68)+.12*brush;metal=kind==='metal'?.72:.18;
+      }else if(kind==='plaster'){
+        height=.009*n+.005*Math.sin(tau*(9*u+7*y));rough=.87+.07*n;
+      }else if(kind==='ceramic'){
+        height=.0015*n;rough=.35+.055*n;
+      }
+      return [height,clampPBR(rough,.20,.99),clampPBR(metal)];
+    }
+    function palaceDataTexture(data,width,height){
+      const tex=new THREE.DataTexture(data,width,height,THREE.RGBAFormat,THREE.UnsignedByteType);
+      tex.colorSpace=THREE.NoColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+      tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearMipmapLinearFilter;
+      tex.generateMipmaps=true;tex.flipY=false;tex.needsUpdate=true;
+      return tex;
+    }
+    function palaceSurfaceMaps(kind){
+      if(palacePBRMaps.has(kind))return palacePBRMaps.get(kind);
+      const profile=palacePBRProfiles[kind],size=profile.size||128;
+      const heightField=new Float32Array(size*size),packed=new Uint8Array(size*size*4),normal=new Uint8Array(size*size*4);
+      for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+        const i=y*size+x,[height,rough,metal]=palaceSurfaceSample(kind,(x+.5)/size,(y+.5)/size);
+        heightField[i]=height;
+        // Three.js reads roughness from G, metalness from B. R is unused.
+        packed[i*4]=255;packed[i*4+1]=Math.round(rough*255);packed[i*4+2]=Math.round(metal*255);packed[i*4+3]=255;
+      }
+      for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+        const i=y*size+x;
+        const dx=(heightField[y*size+(x+1)%size]-heightField[y*size+(x+size-1)%size])*3.5;
+        const dy=(heightField[((y+1)%size)*size+x]-heightField[((y+size-1)%size)*size+x])*3.5;
+        const len=Math.hypot(dx,dy,1);
+        normal[i*4]=Math.round((.5-.5*dx/len)*255);
+        normal[i*4+1]=Math.round((.5-.5*dy/len)*255);
+        normal[i*4+2]=Math.round((.5+.5/len)*255);normal[i*4+3]=255;
+      }
+      const result={normal:palaceDataTexture(normal,size,size),packed:palaceDataTexture(packed,size,size)};
+      palacePBRMaps.set(kind,result);return result;
+    }
+    // Low-intensity procedural reflection for polished surfaces only; never
+    // change scene.environment (which would relight the existing character models).
+    function palaceReflectionMap(){
+      if(palaceReflection)return palaceReflection;
+      const w=128,h=64,data=new Uint8Array(w*h*4);
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const u=(x+.5)/w,v=(y+.5)/h,top=Math.pow(Math.max(0,Math.sin(Math.PI*v)),2);
+        const warm=Math.pow(Math.max(0,Math.cos(2*Math.PI*(u-.20))),18)*top;
+        const cool=Math.pow(Math.max(0,Math.cos(2*Math.PI*(u-.72))),22)*top;
+        const i=(y*w+x)*4;
+        data[i]=Math.round(14+60*warm+22*cool);data[i+1]=Math.round(13+46*warm+33*cool);
+        data[i+2]=Math.round(15+28*warm+48*cool);data[i+3]=255;
+      }
+      const t=new THREE.DataTexture(data,w,h,THREE.RGBAFormat,THREE.UnsignedByteType);
+      t.colorSpace=THREE.NoColorSpace;t.mapping=THREE.EquirectangularReflectionMapping;
+      t.wrapS=THREE.RepeatWrapping;t.wrapT=THREE.ClampToEdgeWrapping;
+      t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;
+      palaceReflection=t;return t;
+    }
+    function applyPalacePBRMaterial(entry,quality){
+      const {mat,kind,profile}=entry,detail=quality!=='low'&&profile.scale>0;
+      const maps=detail?palaceSurfaceMaps(kind):null;
+      const reflection=quality!=='low'&&profile.reflect?palaceReflectionMap():null;
+      mat.normalMap=maps?.normal||null;mat.roughnessMap=maps?.packed||null;
+      mat.metalnessMap=maps&&profile.packedMetal?maps.packed:null;
+      mat.roughness=maps?1:profile.rough;mat.metalness=mat.metalnessMap?1:profile.metal;
+      const strength=(profile.scale||0)*(quality==='high'?1.18:.78);
+      mat.normalScale=new THREE.Vector2(strength,strength);
+      mat.envMap=reflection;mat.envMapIntensity=reflection?profile.reflect*(quality==='high'?1.12:1):0;
+      mat.needsUpdate=true;
+    }
+    function makePalacePBR(kind,options={}){
+      const profile=palacePBRProfiles[kind]||palacePBRProfiles.matte;
+      const mat=new THREE.MeshStandardMaterial({roughness:profile.rough,metalness:profile.metal,...options});
+      const entry={mat,kind,profile};palacePBRMaterials.push(entry);
+      applyPalacePBRMaterial(entry,typeof prefs==='undefined'?'medium':prefs.graphics);
+      return mat;
+    }
+    function applyPalacePBRQuality(quality){
+      for(const entry of palacePBRMaterials)applyPalacePBRMaterial(entry,quality);
+    }
     function palaceFloorTexture(id) {
       const [light,dark,kind]=palaceTheme[id];
       const cvs=document.createElement('canvas'); cvs.width=cvs.height=256;
@@ -1718,12 +1891,16 @@ let scareView = null;
       const geos={box:new THREE.BoxGeometry(1,1,1),cyl:new THREE.CylinderGeometry(.5,.5,1,12),
         ball:new THREE.SphereGeometry(.5,9,7),ring:new THREE.TorusGeometry(.42,.065,5,14)};
       const materials={
-        matte:new THREE.MeshPhongMaterial({color:0xffffff,shininess:12,specular:0x222222}),
-        metal:new THREE.MeshPhongMaterial({color:0xffffff,shininess:48,specular:0x666666}),
+        matte:makePalacePBR('matte',{color:0xffffff}),
+        timber:makePalacePBR('walnut',{color:0xffffff}),
+        plaster:makePalacePBR('plaster',{color:0xffffff}),
+        cloth:makePalacePBR('cloth',{color:0xffffff}),
+        metal:makePalacePBR('metal',{color:0xffffff}),
         glow:new THREE.MeshBasicMaterial({color:0xffffff})
       };
       const batches=new Map();let groupId='central';const dummy=new THREE.Object3D(),col=new THREE.Color();
       function piece(shape,x,y,z,w,h,d,color,kind='matte',yaw=0,rx=0,rz=0){
+        if(kind==='matte'&&color===C.wood)kind='timber';
         const sector=groupId==='central'?'|'+Math.floor(x/24)+','+Math.floor(z/24):'';
         const key=groupId+'|'+shape+'|'+kind+sector;
         if(!batches.has(key))batches.set(key,{shape,kind,parts:[]});
@@ -1776,10 +1953,10 @@ let scareView = null;
         f.b(0,tall+.055,.55,3.35,.11,1.12,C.brass,'metal');f.block(0,.55,3.15,1.05);
       }
       function bench(f,color=C.red){
-        f.b(0,.5,.81,3.1,.22,.84,color);f.b(0,1.04,.28,3.1,.84,.23,color);
+        f.b(0,.5,.81,3.1,.22,.84,color,'cloth');f.b(0,1.04,.28,3.1,.84,.23,color,'cloth');
         for(const x of [-1.25,1.25]){f.b(x,.23,.65,.19,.46,.82,C.wood);f.b(x,.8,.78,.19,.16,.86,C.wood);}
         for(const x of [-.77,0,.77]){
-          f.b(x,.66,.83,.69,.13,.75,color);
+          f.b(x,.66,.83,.69,.13,.75,color,'cloth');
           // Upholstery piping and shallow button tufting.
           f.b(x,.718,1.194,.62,.018,.025,C.trim);
           f.ball(x,1.13,.405,.075,.075,.035,C.trim);
@@ -1845,7 +2022,7 @@ let scareView = null;
         f.b(0,.24,.67,3.28,.35,1.18,C.wood); f.b(0,.52,.67,3.19,.31,1.15,C.white);
         f.b(0,.78,.19,3.42,1.38,.25,C.wood);
         for(const x of [-1.45,1.45]){f.b(x,.86,.35,.15,1.62,.15,C.brass,'metal');f.ball(x,1.72,.35,.26,.26,.26,C.brass,'metal');}
-        f.b(.38,.71,.69,2.25,.12,1.14,C.red);f.b(.38,.79,.69,2.25,.035,.12,C.brass);
+        f.b(.38,.71,.69,2.25,.12,1.14,C.red,'cloth');f.b(.38,.79,.69,2.25,.035,.12,C.brass);
         f.b(-.97,.76,.64,.7,.21,.85,C.cream);
         // Recessed headboard rails and blanket seams; no new bed collision or footprint.
         for(const x of [-.99,0,.99]){f.b(x,1.09,.325,.06,.58,.026,C.brass,'metal');}
@@ -1867,7 +2044,7 @@ let scareView = null;
         f.block(0,.65,3.3,1.24);
       }
       function curtain(f){
-        for(let j=0;j<15;j++)f.b(-1.5+j*.215,2.58,.15+(j%2)*.06,.24,2.94,.12,C.red);
+        for(let j=0;j<15;j++)f.b(-1.5+j*.215,2.58,.15+(j%2)*.06,.24,2.94,.12,C.red,'cloth');
         f.b(0,3.9,.18,3.35,.18,.3,C.brass,'metal');f.b(0,1.14,.19,3.2,.13,.23,C.brass,'metal');
       }
       function planter(f,tree=false){
@@ -1882,7 +2059,7 @@ let scareView = null;
         f.tex(0,2.22,.16,2.54,1.64,tex);
       }
       function rug(r,c,w,d,base='#6e2837',edge='#b88c47'){
-        const q=p(r,c);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshPhongMaterial({map:palaceRugTexture(base,edge),shininess:4}));
+        const q=p(r,c);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),makePalacePBR('carpet',{map:palaceRugTexture(base,edge)}));
         mesh.rotation.x=-Math.PI/2;mesh.position.set(q.x,.027,q.z);scene.add(mesh);
       }
       function ceilingLamp(r,c,color=C.warm){
@@ -1904,7 +2081,7 @@ let scareView = null;
             if(!onEdge||isWall(r,c))continue;
             if(isWall(r+dr,c+dc)){
               face(r,c,dir,f=>{
-                if(id!=='courtyard') { f.b(0,2.72,.016,3.96,2.52,.026,panel); f.b(0,2.72,.038,3.76,2.27,.02,tint); f.b(0,2.72,.054,3.66,2.17,.024,panel); }
+                if(id!=='courtyard') { f.b(0,2.72,.016,3.96,2.52,.026,panel,'plaster'); f.b(0,2.72,.038,3.76,2.27,.02,tint); f.b(0,2.72,.054,3.66,2.17,.024,panel,'plaster'); }
                 f.b(0,.12,.045,3.98,.23,.09,C.trim);f.b(0,1.36,.055,3.98,.09,.1,tint);
                 if(id!=='courtyard') f.b(0,4.06,.065,3.98,.2,.13,tint);
                 if((r+c)%3===0){f.b(-1.75,2.66,.09,.15,2.39,.15,tint);f.b(1.75,2.66,.09,.15,2.39,.15,tint);}
@@ -2281,7 +2458,7 @@ let scareView = null;
         }
       }
       // Reuse a single floor runner geometry/material for all side strips.
-      const tapestry=new THREE.MeshPhongMaterial({map:palaceRugTexture('#46363a','#947349'),shininess:3});
+      const tapestry=makePalacePBR('carpet',{map:palaceRugTexture('#46363a','#947349')});
       const runnerCells=[];
       for(let r=9;r<=31;r++)for(const c of [7,32])if(!isWall(r,c)&&!isWall(r,c+1))runnerCells.push([r,c+.5,0]);
       for(let c=9;c<=31;c++)for(const r of [7,32])if(!isWall(r,c)&&!isWall(r+1,c))runnerCells.push([r+.5,c,Math.PI/2]);
@@ -2416,10 +2593,10 @@ let scareView = null;
 
     function buildRoomDoors(){
       const geo=new THREE.BoxGeometry(1,1,1);
-      const wood=new THREE.MeshPhongMaterial({map:makeDoorTexture(),shininess:14,specular:0x24201b});
-      const trim=new THREE.MeshPhongMaterial({color:0x493023,shininess:18,specular:0x221e1a});
-      const stone=new THREE.MeshPhongMaterial({map:makeHorrorWallTex(),shininess:14,specular:0x25211c});
-      const brass=new THREE.MeshPhongMaterial({color:0xa1824c,shininess:44,specular:0x777067});
+      const wood=makePalacePBR('door',{map:makeDoorTexture()});
+      const trim=makePalacePBR('walnut',{color:0x493023});
+      const stone=makePalacePBR('wall',{map:makeHorrorWallTex()});
+      const brass=makePalacePBR('metal',{color:0xa1824c});
       const frameParts={stone:[],trim:[],brass:[]};
       const plaqueMats=new Map();
       for(const [room,r,c,dr,dc] of DOOR_LAYOUT){
@@ -2551,16 +2728,12 @@ let scareView = null;
     }
 
     function buildInstancedMansion() {
-      // MeshPhongMaterial ensures crisp per-pixel SpotLight illumination across large surfaces!
-      const phongOpts = { shininess: 18, specular: 0x222222 };
-      const wallMat = new THREE.MeshPhongMaterial({ map: makeHorrorWallTex(), ...phongOpts });
-      const mats = {
-        stone: new THREE.MeshPhongMaterial({ map: makeFloorTex('stone'), ...phongOpts }),
-        carpet: new THREE.MeshPhongMaterial({ map: makeFloorTex('carpet'), shininess: 8, specular: 0x111111 }),
-        canteen: new THREE.MeshPhongMaterial({ map: makeFloorTex('canteen'), shininess: 28, specular: 0x333333 }),
-        woodFloor: new THREE.MeshPhongMaterial({ map: makeFloorTex('wood'), ...phongOpts }),
-        safe: new THREE.MeshPhongMaterial({ map: makeFloorTex('safe'), shininess: 24, specular: 0x224433 }),
-        ceil: new THREE.MeshPhongMaterial({ color: 0x1c1a20, shininess: 10, specular: 0x111111 })
+      // PBR keeps the original color palette and torch lighting, while the
+      // normal and roughness maps reveal seams and surface relief under the light.
+      const wallMat=makePalacePBR('wall',{map:makeHorrorWallTex()});
+      const mats={
+        carpet:makePalacePBR('carpet',{map:makeFloorTex('carpet')}),
+        ceil:makePalacePBR('ceiling',{color:0x1c1a20})
       };
 
       const buckets = { wall: [], carpet: [], ceil: [], floors: Object.fromEntries(Object.keys(palaceTheme).map(k=>[k,[]])) };
@@ -2600,7 +2773,7 @@ let scareView = null;
       addInst(new THREE.BoxGeometry(TILE, WALL_H, TILE), wallMat, buckets.wall, WALL_H * 0.5);
       const fGeo = new THREE.PlaneGeometry(TILE, TILE);
       for(const [id,cells] of Object.entries(buckets.floors)){
-        const mat=new THREE.MeshPhongMaterial({map:palaceFloorTexture(id),shininess:id==='central'?22:12,specular:0x292929});
+        const mat=makePalacePBR(palaceTheme[id][2],{map:palaceFloorTexture(id)});
         addInst(fGeo,mat,cells,0,-Math.PI*.5);
       }
       addInst(new THREE.PlaneGeometry(TILE * 0.72, TILE), mats.carpet, buckets.carpet, 0.015, -Math.PI * 0.5);
@@ -2609,16 +2782,15 @@ let scareView = null;
     }
 
     function buildDetailedRooms() {
-      const pOpts = { shininess: 18, specular: 0x222222 };
-      const darkStoneMat = new THREE.MeshPhongMaterial({ color: 0x2b2c32, ...pOpts });
-      const tealMetalMat = new THREE.MeshPhongMaterial({ color: 0x1b5650, shininess: 26, specular: 0x223333 });
-      const darkWoodMat = new THREE.MeshPhongMaterial({ color: 0x4f311c, ...pOpts });
-      const counterTopMat = new THREE.MeshPhongMaterial({ color: 0xe6e0d2, shininess: 24, specular: 0x333333 });
-      const steelMat = new THREE.MeshPhongMaterial({ color: 0xb0b8c4, shininess: 48, specular: 0x555555 });
-      const whitePlateMat = new THREE.MeshPhongMaterial({ color: 0xf1f5f9, shininess: 32 });
-      const goldMat = new THREE.MeshBasicMaterial({ color: 0xe5b24c });
-      const bookMat = new THREE.MeshPhongMaterial({ map: makeBookshelfTex(), ...pOpts });
-      const bundleMat = new THREE.MeshPhongMaterial({ map: makeNewspaperBundleTex(), ...pOpts });
+      const darkStoneMat = makePalacePBR('matte',{color:0x2b2c32});
+      const tealMetalMat = makePalacePBR('painted',{color:0x1b5650});
+      const darkWoodMat = makePalacePBR('walnut',{color:0x4f311c});
+      const counterTopMat = makePalacePBR('ceramic',{color:0xe6e0d2});
+      const steelMat = makePalacePBR('metal',{color:0xb0b8c4});
+      const whitePlateMat = makePalacePBR('ceramic',{color:0xf1f5f9});
+      const goldMat = makePalacePBR('metal',{color:0xe5b24c});
+      const bookMat = makePalacePBR('matte',{map:makeBookshelfTex()});
+      const bundleMat = makePalacePBR('paper',{map:makeNewspaperBundleTex()});
       const pos = (r, c) => gridToWorld(r+9, c+9, { x: 0, z: 0 });
 
       // Hanging Brass Chandeliers in Central Hall
@@ -2891,14 +3063,14 @@ let scareView = null;
     function buildCupboards() {
       const grain=makeCupboardTex();
       const style={
-        walnut:new THREE.MeshPhongMaterial({map:grain,color:0xc6a17d,shininess:18}),
-        darkwood:new THREE.MeshPhongMaterial({map:grain,color:0x8e7762,shininess:12}),
-        metal:new THREE.MeshPhongMaterial({color:0x41484a,shininess:34,specular:0x707879})
+        walnut:makePalacePBR('walnut',{map:grain,color:0xc6a17d}),
+        darkwood:makePalacePBR('walnut',{map:grain,color:0x8e7762}),
+        metal:makePalacePBR('painted',{color:0x41484a})
       };
-      const edgeWood=new THREE.MeshPhongMaterial({color:0x33241c,shininess:12});
-      const edgeMetal=new THREE.MeshPhongMaterial({color:0x293032,shininess:24});
-      const brass=new THREE.MeshPhongMaterial({color:0x9c7843,shininess:55,specular:0xaaa28a});
-      const iron=new THREE.MeshPhongMaterial({color:0x8b9292,shininess:48});
+      const edgeWood=makePalacePBR('walnut',{color:0x33241c});
+      const edgeMetal=makePalacePBR('painted',{color:0x293032});
+      const brass=makePalacePBR('metal',{color:0x9c7843});
+      const iron=makePalacePBR('metal',{color:0x8b9292});
       const unit=new THREE.BoxGeometry(1,1,1);
       const dirs={N:[-1,0,0],E:[0,1,-Math.PI/2],S:[1,0,Math.PI],W:[0,-1,Math.PI/2]};
       for(const [r,c,dir,finish] of CUPBOARD_LAYOUT){
@@ -2960,8 +3132,8 @@ let scareView = null;
       const doorMat = new THREE.MeshBasicMaterial({ color: 0x991b1b });
       const door = new THREE.Group();
       door.position.set(x, 1.7, z - 1.6);
-      const iron=new THREE.MeshStandardMaterial({color:0x303135,metalness:.55,roughness:.48});
-      const bronze=new THREE.MeshStandardMaterial({color:0x897247,metalness:.65,roughness:.4});
+      const iron=makePalacePBR('metal',{color:0x303135});
+      const bronze=makePalacePBR('metal',{color:0x897247});
       function bar(px,py,w,h,depth,material=iron){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,depth),material);m.position.set(px,py,0);door.add(m);}
       for(const side of [-1,1]){
         bar(side*1.65,0,.12,3.4,.17);
@@ -4551,6 +4723,7 @@ let scareView = null;
         document.getElementById(tag+'-graphics').addEventListener('change',e=>{
           if(!['low','medium','high'].includes(e.target.value))return;prefs.graphics=e.target.value;savePrefs();
           if(renderer){renderer.setPixelRatio(pixelRatio(prefs.graphics,window.devicePixelRatio||1));renderer.setSize(window.innerWidth,window.innerHeight);}
+          applyPalacePBRQuality(prefs.graphics);
           syncPreferencesUI();
         });
       }

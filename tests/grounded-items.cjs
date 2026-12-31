@@ -39,11 +39,12 @@ class Box3{
  }
  getCenter(v){return v.set((this.min.x+this.max.x)/2,(this.min.y+this.max.y)/2,(this.min.z+this.max.z)/2)}
 }
-const context={fillRect(){},fillText(){}};const THREE={Group:O,Mesh,BoxGeometry:Box,CylinderGeometry:Cylinder,SphereGeometry:Sphere,TorusGeometry:Torus,PlaneGeometry:Plane,CircleGeometry:Circle,MeshPhongMaterial:Mat,MeshBasicMaterial:Basic,Box3,Vector3:V,CanvasTexture:class{constructor(c){this.canvas=c}}};
+const context={fillRect(){},fillText(){}};const THREE={Group:O,Mesh,BoxGeometry:Box,CylinderGeometry:Cylinder,SphereGeometry:Sphere,TorusGeometry:Torus,PlaneGeometry:Plane,CircleGeometry:Circle,MeshPhongMaterial:Mat,MeshStandardMaterial:Mat,MeshBasicMaterial:Basic,Box3,Vector3:V,Vector2:V,CanvasTexture:class{constructor(c){this.canvas=c}}};
 const scene=new O();
-const env={console,assert,THREE,scene,document:{createElement(){return{getContext(){return context}}}}};
+const env={console,assert,THREE,scene,prefs:{graphics:'low'},document:{createElement(){return{getContext(){return context}}}}};
 vm.createContext(env);
 const code=region('    const TILE =','    function isWall(')+
+region('    const palacePBRMaps=','    function palaceFloorTexture(')+
 region('    function buildDetailedRooms()','    function makeProductLabel(')+
 region('    function makeProductLabel(','    function registerTableHideSpot(')+
 `
