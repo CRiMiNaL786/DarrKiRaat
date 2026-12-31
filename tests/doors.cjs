@@ -15,6 +15,7 @@ region('    const PATROL_POINTS =','    const SUBTITLES_PATROL =')+
 let palaceObstacles=new Map(),player={},enemy={},gameState='playing',missionItems=[],exitGate=null,cctvActive=false;
 const toasts=[];const sound={playCreak(){}};function showToast(s){toasts.push(s)}
 function getNearestHideSpot(){return null;}
+function campaignInteraction(){return null;}
 for(const [room,r,c,dr,dc] of DOOR_LAYOUT){
   const q=gridToWorld(r,c,{}),yaw=Math.atan2(dc,dr),cs=Math.cos(yaw),sn=Math.sin(yaw);
   const d={room,x:q.x+dc*TILE*.5,z:q.z+dr*TILE*.5,yaw,cs,sn,angle:0,target:0,

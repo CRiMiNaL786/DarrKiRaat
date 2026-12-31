@@ -1753,19 +1753,39 @@ let scareView = null;
         f.b(0,.86,.65,3.1,.13,1.18,color);f.b(0,.48,.26,2.95,.64,.30,color);
         for(const x of [-1.36,1.36])f.b(x,.43,1.13,.15,.8,.15,C.trim);
         f.b(0,.66,.87,1.1,.24,.62,color);f.b(0,.66,1.195,.42,.06,.05,C.brass,'metal');
+        // The desk reads as joinery rather than a flat block: apron, drawer rim and tapered foot caps.
+        f.b(0,.775,.67,3.02,.045,1.09,C.trim);
+        f.b(0,.71,1.184,.96,.026,.018,C.brass,'metal');
+        for(const x of [-1.36,1.36]){f.b(x,.088,1.13,.17,.12,.17,C.trim);f.b(x,.36,1.195,.035,.43,.018,C.brass,'metal');}
         f.b(-.83,.96,.66,.58,.065,.42,C.paper);f.b(.72,.96,.81,.48,.06,.66,C.paper);
         f.block(0,.65,3.1,1.18);
       }
       function cabinet(f,color=C.wood,tall=2.65){
         f.b(0,tall/2,.55,3.15,tall,1.02,color);
-        for(const x of [-.78,.78]){f.b(x,tall/2,1.07,1.45,tall-.19,.06,C.trim);f.b(x,tall/2,1.11,1.29,tall-.36,.035,color);}
+        for(const x of [-.78,.78]){
+          f.b(x,tall/2,1.07,1.45,tall-.19,.06,C.trim);f.b(x,tall/2,1.11,1.29,tall-.36,.035,color);
+          // Raised rails are actual solid mouldings, with metal hinge caps inside the same footprint.
+          for(const side of [-1,1]){
+            f.b(x+side*.56,tall/2,1.135,.035,tall-.43,.015,C.brass,'metal');
+            f.b(x,tall/2+side*(tall-.46)*.5,1.135,1.12,.035,.015,C.brass,'metal');
+          }
+          f.b(x+(x<0?-.66:.66),tall*.74,1.135,.065,.15,.035,C.brass,'metal');
+          f.b(x+(x<0?-.66:.66),tall*.26,1.135,.065,.15,.035,C.brass,'metal');
+        }
         f.b(-.12,tall*.5,1.15,.05,.31,.07,C.brass,'metal');f.b(.12,tall*.5,1.15,.05,.31,.07,C.brass,'metal');
         f.b(0,tall+.055,.55,3.35,.11,1.12,C.brass,'metal');f.block(0,.55,3.15,1.05);
       }
       function bench(f,color=C.red){
         f.b(0,.5,.81,3.1,.22,.84,color);f.b(0,1.04,.28,3.1,.84,.23,color);
         for(const x of [-1.25,1.25]){f.b(x,.23,.65,.19,.46,.82,C.wood);f.b(x,.8,.78,.19,.16,.86,C.wood);}
-        for(const x of [-.77,0,.77])f.b(x,.66,.83,.69,.13,.75,color);
+        for(const x of [-.77,0,.77]){
+          f.b(x,.66,.83,.69,.13,.75,color);
+          // Upholstery piping and shallow button tufting.
+          f.b(x,.718,1.194,.62,.018,.025,C.trim);
+          f.ball(x,1.13,.405,.075,.075,.035,C.trim);
+          f.ball(x,.93,.405,.075,.075,.035,C.trim);
+        }
+        f.b(0,.85,.406,2.94,.036,.028,C.wood);
         f.block(0,.66,3.1,1.19);
       }
       function shelving(f,mode='books'){
@@ -1775,7 +1795,14 @@ let scareView = null;
           const y=.2+i*.78;f.b(0,y,.52,3.2,.12,.94,C.wood);
           for(let j=0;j<7;j++){
             const x=-1.25+j*.41,shade=[C.paper,C.red,C.green,C.blue,C.brass][(i+j)%5];
-            if(mode==='books'){const h=.35+((j*7+i)%4)*.065;f.b(x,y+.07+h/2,.56,.31,h,.47,shade);f.b(x,y+.15,.806,.29,.025,.016,C.brass);}
+            if(mode==='books'){
+              const h=.35+((j*7+i)%4)*.065;
+              f.b(x,y+.07+h/2,.56,.31,h,.47,shade);
+              f.b(x,y+.15,.806,.29,.025,.016,C.brass);
+              // A small title block and spine bands break the identical rectangular silhouettes.
+              if((i+j)%2===0)f.b(x,y+.07+h*.64,.807,.19,.065,.015,C.paper);
+              else f.b(x,y+.07+h-.065,.807,.27,.016,.014,C.brass);
+            }
             else if(mode==='jars'){f.tube(x,y+.24,.56,.27,.35,.27,shade);f.tube(x,y+.43,.56,.3,.045,.3,C.steel,'metal');}
             else {f.b(x,y+.29,.57,.35,.43,.62,shade);f.b(x,y+.31,.89,.25,.1,.025,C.paper);}
           }
@@ -1785,7 +1812,10 @@ let scareView = null;
       function crates(f){
         for(let i=0;i<3;i++){const x=-1.04+i*1.04;const h=i===1?1.35:.82;
           f.b(x,h/2,.67,.92,h,1.08,C.wood);f.b(x,h/2,1.22,.08,h,.025,C.brass);f.b(x,h-.08,1.23,.92,.12,.04,C.trim);
-          f.b(x,h*.47,1.24,.48,.22,.018,C.paper);f.block(x,.67,.92,1.08);
+          f.b(x,h*.47,1.24,.48,.22,.018,C.paper);
+          f.b(x,h*.72,1.235,.76,.045,.022,C.trim);
+          for(const xx of [-.35,.35])f.b(x+xx,h*.50,1.231,.055,h-.12,.018,C.trim);
+          f.block(x,.67,.92,1.08);
         }
       }
       function machine(f,kind){
@@ -1794,6 +1824,9 @@ let scareView = null;
         f.b(.76,1.23,1.22,1.05,.65,.045,C.black);
         for(let i=0;i<4;i++)f.ball(.43+i*.19,1.38,1.28,.085,.085,.06,i===0?C.greenGlow:C.amber,'glow');
         f.b(.75,1.14,1.29,.55,.15,.03,C.cyan,'glow');
+        // Bolted panel corners, warning strip and separate vent blades.
+        for(const x of [-1.36,1.36])for(const y of [.46,1.62])f.ball(x,y,1.205,.075,.075,.035,C.steel,'metal');
+        for(let i=0;i<4;i++)f.b(-.95+i*.27,.45,1.205,.16,.07,.024,i%2?C.black:C.amber);
         f.tube(-.85,2.1,.5,.16,.78,.16,C.steel,'metal');f.b(-.85,2.48,.52,.5,.13,.16,C.steel,'metal');
         f.block(0,.64,3.1,1.19);
       }
@@ -1813,13 +1846,22 @@ let scareView = null;
         f.b(0,.78,.19,3.42,1.38,.25,C.wood);
         for(const x of [-1.45,1.45]){f.b(x,.86,.35,.15,1.62,.15,C.brass,'metal');f.ball(x,1.72,.35,.26,.26,.26,C.brass,'metal');}
         f.b(.38,.71,.69,2.25,.12,1.14,C.red);f.b(.38,.79,.69,2.25,.035,.12,C.brass);
-        f.b(-.97,.76,.64,.7,.21,.85,C.cream);f.block(0,.67,3.3,1.2);
+        f.b(-.97,.76,.64,.7,.21,.85,C.cream);
+        // Recessed headboard rails and blanket seams; no new bed collision or footprint.
+        for(const x of [-.99,0,.99]){f.b(x,1.09,.325,.06,.58,.026,C.brass,'metal');}
+        for(const z of [.33,.99])f.b(.38,.784,z,2.12,.017,.026,C.brass);
+        f.block(0,.67,3.3,1.2);
       }
       function kitchenUnit(f,mode){
         f.b(0,.48,.65,3.2,.9,1.16,C.green);f.b(0,.96,.65,3.3,.14,1.24,C.steel,'metal');
-        for(const x of [-1.12,0,1.12]){f.b(x,.47,1.24,1.02,.74,.06,0x4b7770);f.b(x,.72,1.3,.32,.07,.045,C.steel,'metal');}
+        for(const x of [-1.12,0,1.12]){
+          f.b(x,.47,1.24,1.02,.74,.06,0x4b7770);f.b(x,.72,1.3,.32,.07,.045,C.steel,'metal');
+          f.b(x,.18,1.276,.94,.035,.018,C.trim);
+          for(const xx of [-.405,.405])f.b(x+xx,.47,1.276,.026,.53,.018,C.steel,'metal');
+        }
         if(mode==='stove'){f.b(0,1.08,.65,2.85,.1,1.05,C.black);for(const x of [-.88,0,.88]){f.tube(x,1.17,.65,.55,.11,.55,C.steel,'metal');f.tube(x,1.28,.65,.35,.18,.35,C.black);}
           f.tube(.88,1.49,.65,.55,.4,.55,C.steel,'metal');f.b(.88,1.72,.65,.64,.045,.08,C.black);
+          for(const x of [-.88,0,.88])f.ball(x,1.10,1.205,.12,.12,.07,C.steel,'metal');
         }else if(mode==='sink'){f.b(0,1.05,.64,1.44,.045,.83,C.black);f.b(0,1.075,.64,1.29,.035,.7,C.steel,'metal');f.tube(0,1.23,.25,.09,.36,.09,C.steel,'metal');f.b(0,1.42,.48,.09,.09,.48,C.steel,'metal');}
         else{for(let i=0;i<5;i++)f.tube(-1.1+i*.52,1.19,.67,.37,.35,.37,i%2?C.paper:C.brass);}
         f.block(0,.65,3.3,1.24);
@@ -1845,7 +1887,10 @@ let scareView = null;
       }
       function ceilingLamp(r,c,color=C.warm){
         if(isWall(Math.floor(r),Math.floor(c))||isWall(Math.ceil(r),Math.ceil(c)))return;const q=p(r,c);
-        piece('box',q.x,4.13,q.z,.7,.14,.7,C.brass,'metal');
+        // Ceiling rose anchors the hanging fixture to the actual ceiling.
+        piece('box',q.x,4.15,q.z,1.18,.09,1.18,C.trim);
+        piece('cyl',q.x,4.09,q.z,1.03,.09,1.03,C.cream);
+        piece('box',q.x,4.03,q.z,.72,.14,.72,C.brass,'metal');
         piece('cyl',q.x,3.83,q.z,.06,.51,.06,C.brass,'metal');
         piece('cyl',q.x,3.55,q.z,.82,.24,.82,C.brass,'metal');
         piece('cyl',q.x,3.4,q.z,.64,.095,.64,color,'glow');
@@ -2131,6 +2176,11 @@ let scareView = null;
         f.b(0,.095,.063,3.98,.19,.12,C.trim);
         f.b(0,1.37,.085,3.98,.115,.17,0x8b673e);
         f.b(0,1.49,.066,3.98,.055,.12,C.brass);
+        // Lower wall panels have a solid inset frame, matching the carved cornice above.
+        if(ornate){
+          for(const x of [-1.38,1.38])f.b(x,.78,.087,.055,.94,.105,0x8d6946);
+          for(const y of [.31,1.25])f.b(0,y,.087,2.80,.055,.105,0x8d6946);
+        }
         f.b(0,3.98,.095,3.98,.19,.19,0x8f7959);
         f.b(0,4.115,.06,3.98,.16,.12,C.cream);
         // A second raised rectangular moulding, visibly separated from the flat plaster.
@@ -2243,6 +2293,52 @@ let scareView = null;
       // a black uninterrupted ceiling. Existing two-light pooling is retained.
       for(const r of [7,32])for(const c of [10,15,20,25,30])ceilingLamp(r+.5,c,0xe8dbc5);
       for(const r of [11,16,21,26,30])for(const c of [7.5,32.5])ceilingLamp(r,c,0xe8dbc5);
+      // Geometry detail pass: decorative shallow relief and ceiling coffers.
+      // No new walkable obstacles, lights, materials or per-frame work. Keep the
+      // new geometry on the wall surface or above standing/camera height.
+      const technicalRooms=new Set(['generator','security','annex','workshop','print','storage']);
+      for(const [id,r1,c1,r2,c2] of ROOM_BOUNDS){
+        groupId=id;
+        if(id==='courtyard')continue;
+        const tint=palaceTheme[id][3];
+        const technical=technicalRooms.has(id);
+        const edgeColor=technical?C.steel:C.brass;
+        const trimColor=technical?C.gray:C.trim;
+        for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++){
+          if(isWall(r,c)||getRoomByCell(r,c).id!==id)continue;
+          const salt=r*11+c*7;
+          for(const [dir,[dr,dc]] of Object.entries(dirs)){
+            if(!isWall(r+dr,c+dc)||dressedFaces.has(r+','+c+','+dir))continue;
+            // One design per three candidate faces preserves visual rhythm and mobile budget.
+            if((salt+(dir==='N'?0:dir==='E'?1:dir==='S'?2:3))%3!==0)continue;
+            face(r,c,dir,f=>{
+              if(technical){
+                // Recessed-look wall ventilation grille, flat to the supporting wall.
+                f.b(0,3.02,.075,1.22,.48,.10,C.black);
+                for(let i=0;i<5;i++)f.b(0,2.85+i*.083,.135,1.14,.035,.045,C.steel,'metal');
+                f.b(-.63,3.02,.13,.045,.53,.075,edgeColor,'metal');
+                f.b(.63,3.02,.13,.045,.53,.075,edgeColor,'metal');
+              }else{
+                // Layered moulding around plaster panel, central carved medallion.
+                for(const x of [-1.35,1.35])f.b(x,2.70,.083,.045,1.78,.075,edgeColor);
+                for(const y of [1.81,3.59])f.b(0,y,.083,2.75,.055,.075,edgeColor);
+                f.ball(0,3.30,.10,.25,.25,.085,tint);
+                f.ball(0,3.30,.145,.14,.14,.055,edgeColor,'metal');
+              }
+            });
+          }
+          // Coffer bands hug the existing ceiling plane, avoiding the hanging lamps.
+          // Do not span doorways, outdoor cells, or add occluders at player height.
+          if((r-r1)%2===0&&(c-c1)%2===0&&r>r1&&r<r2&&c>c1&&c<c2){
+            const q=p(r,c);
+            for(const dx of [-1.56,1.56])piece('box',q.x+dx,4.095,q.z,.12,.15,3.24,trimColor);
+            for(const dz of [-1.56,1.56])piece('box',q.x,4.095,q.z+dz,3.24,.15,.12,trimColor);
+            for(const dx of [-1.43,1.43])piece('box',q.x+dx,4.015,q.z,.035,.035,2.90,edgeColor);
+            for(const dz of [-1.43,1.43])piece('box',q.x,4.015,q.z+dz,2.90,.035,.035,edgeColor);
+          }
+        }
+      }
+      groupId='central';
       // Build each static batch with shared geometry/material and per-instance color.
       for(const {shape,kind,parts} of batches.values()){
         const inst=new THREE.InstancedMesh(geos[shape],materials[kind],parts.length);
@@ -2344,6 +2440,9 @@ let scareView = null;
           part('trim',side*1.265,1.48,0,.16,2.96,.58);
           part('trim',side*1.265,.11,0,.23,.22,.62);
           part('brass',side*1.265,2.95,0,.21,.085,.62);
+          part('trim',side*1.64,3.25,0,.46,.14,.50);
+          part('brass',side*1.64,3.38,0,.38,.055,.53);
+          for(const depth of [-.23,.23])part('trim',side*1.64,1.53,depth,.045,2.44,.045);
         }
         part('stone',0,3.64,0,2.40,1.12,.45);
         part('trim',0,2.97,0,2.68,.24,.62);

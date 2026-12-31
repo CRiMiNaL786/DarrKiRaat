@@ -94,7 +94,14 @@ for(const spot of hideSpots){
   console.log(spot.kind,spot.room,spot.exits.length,'usable exit(s)');
 }
 const roomStats={};for(const [r,c] of clear){const id=getRoomByCell(r,c).id;roomStats[id]=(roomStats[id]||0)+1;}
+// The geometry pass must not change the route graph, obstacles or light pool.
+assert.equal(clear.length,990,'walkable centers changed');
+assert.equal(edges,1601,'navigation edges changed');
+assert.equal(palaceObstacles.size,339,'furniture obstacle cells changed');
+assert.equal(palaceFixtures.length,133,'fixture count changed');
 console.log('walkable centers',clear.length,'unobstructed centerline edges',edges,'room count',Object.keys(roomStats).length,'fixture count',palaceFixtures.length,'furniture collision cells',palaceObstacles.size);
 `;
 vm.runInContext(code,env);
+assert(instanceCount<=15000,'decorative instance budget exceeded');
+assert.equal(lights,2,'reused palace light pool changed');
 console.log('mock scene objects:',meshCount,'instanced geometry parts:',instanceCount,'additional point lights:',lights);

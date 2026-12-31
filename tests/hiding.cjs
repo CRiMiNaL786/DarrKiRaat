@@ -17,6 +17,8 @@ region('    const RUN_RECOVER=35;', '    function updateEnemy(dt, now)')+
 `
 const palaceObstacles=new Map(),missionItems=[],exitGate=null;
 let gameState='playing',cctvActive=false;
+function campaignInteraction(){return null;}
+const profile={charges:3,recharge:9,battery:1,drain:1,regen:1};
 const player={x:0,z:0,y:1.65,yaw:0,pitch:0,stamina:75,battery:80,flashCharges:3,
 flashRechargeTimer:0,flashlightOn:true,isHidden:false,hiddenSpot:null,hiddenExit:null,
 inSafeRoom:false,currentRoomId:'central',cameraMode:'3p',bobTime:0,stepTimer:0};
