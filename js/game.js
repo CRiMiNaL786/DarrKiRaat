@@ -5,7 +5,7 @@ import {loadPreferences,savePreferences,CONTROL_IDS,orientation,pixelRatio,contr
 import {EnemyTracker} from './tracker.js?v=3.0';
 import {acousticDistance,stepRadius} from './stealth.js?v=2.9';
 import {contactReply} from './phone-dialogue.js?v=0.1.1';
-import { CharacterAnimator, fitModel, ScareView } from './characters.js?v=2.9';
+import { CharacterAnimator, fitModel, ScareView } from './characters.js?v=0.1.5';
 let scareView = null;
 
     // =========================================================================

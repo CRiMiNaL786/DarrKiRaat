@@ -20,7 +20,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CharacterAnimator, fitModel } from './js/characters.js?v=2.8';
+import { CharacterAnimator, fitModel } from './js/characters.js?v=0.1.5';
 const stage=document.querySelector('#stage'), still=document.querySelector('#still'), status=document.querySelector('#status');
 let renderer, current, animator, desired='Idle', loadId=0, active='mitraman', angle=.15, close=false, drag=null;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x1a191f);

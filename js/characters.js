@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { installClothRig } from './cloth-rig.js?v=0.1.5';
 
 // External models are always kept in-place. Navigation and collision remain in game.js.
 export class CharacterAnimator {
   constructor(model, clips = []) {
     this.model = model;
     this.clips = clips;
+    this.cloth = installClothRig(model);
     this.mixer = new THREE.AnimationMixer(model);
     this.actions = new Map();
     for (const clip of clips) this.actions.set(clip.name.trim().toLowerCase(), this.mixer.clipAction(clip));
@@ -66,6 +68,8 @@ export class CharacterAnimator {
     this.rate+=(target-this.rate)*Math.min(1,dt*9);
     if(this.current)this.current.setEffectiveTimeScale(this.rate);
     this.mixer.update(dt);
+    const clip=this.current?.getClip();
+    this.cloth?.update(dt,clip?.name,this.current?.time,clip?.duration);
     for(const [action,time] of this.fading){
       if(time<=dt){if(action!==this.current)action.stop();this.fading.delete(action);}
       else this.fading.set(action,time-dt);
@@ -87,7 +91,7 @@ export class CharacterAnimator {
       bone.scale.copy(rest);bone.scale.y*=1-.91*blink;
     }
   }
-  dispose() { this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.model); }
+  dispose() { this.cloth?.reset(); this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.model); }
 }
 
 export function fitModel(model, height) {

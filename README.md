@@ -21,3 +21,8 @@ Independent horror-comedy stealth game by CRiMiNaL786. Original character perfor
 - audio/amaan_gate.mp3 — Amaan, amaan_gate, Darwaza band kar diya…
 
 The new MP3s are derived entirely from the 12 user-supplied recordings (not the older third-party speech recordings), with pitch, light EQ, noise reduction, and volume normalization. Dostman has a deeper voice with a subtle room echo; Amaan has a brighter voice. Subtitle snippets are based on recording filenames, not a verified full transcript. Original music and character meshes are preserved; this is a voice and rebranding update, not a redesigned model or legal clearance.
+
+## V0.1.5 — secondary garment rig
+The original shipped GLBs retain their 20-joint body/face rigs and animation clips. `js/cloth-rig.js` adds six runtime garment joints to Amaan and eight to Dostman, with tapered skin weights, damped spring motion, acceleration/turn response, and bounded offsets. It animates loose kurta fabric, shirt/waistcoat sides, sleeves and trousers without replacing the characters, materials, voice assets or motion clips. The same rig runs in gameplay, the character lab, and cinematics. This is mobile-oriented secondary motion, not a full collision-based textile solver.
+
+Verification: with Three.js r160 installed, run `node tests/cloth-rig.mjs` to load both real GLBs, check bind-pose preservation and normalized skin weights, exercise all existing clips, verify garment-only motion and clone isolation, and test settling and low-frame-rate/teleport handling.
