@@ -1,26 +1,80 @@
-# Darr Ki Raat — Raaz Mahal | V0.1
-Independent horror-comedy stealth game by CRiMiNaL786. Original character performances recorded by Amaan and processed for this version. No affiliation with any person, party, government body or other game.
-## GitHub update
-1. Back up the current repository. Extract the contents of this ZIP and upload them into the existing repository root, replacing matching files. Keep all other existing files, including models, original music, ambience, art, CSS, and other JS.
-2. Replace all five existing voice files: patrol1.mp3, giveup1.mp3, chase1.mp3, pose1.mp3, caught1.mp3. Add the seven additional MP3s. The new voice loader has explicit versioned URLs and no fallbacks to older clips.
-3. Remove any separately uploaded older copies of those five recordings from the repository root or audio/ (e.g. .m4a alternates), if present. The pre-update APK and release contain older clips; update/withdraw those separately once this web build is verified.
-4. Reload the Pages site after publication. Test entry, intro door line, patrol, chase, investigate, safe room, snap, capture and ending. Skip/mute should stop speech. Do not publish a replacement APK until the web game is approved.
-5. Repository name/URL and saved-game keys retained for compatibility. A later explicit repo rename can be done after testing. Internal model paths intentionally unchanged.
-## Voice assignments
-- audio/patrol1.mp3 — Dostman, patrol, Angena gatram… nyayena rajyam…
-- audio/patrol2.mp3 — Dostman, patrol2, Dost kahan ho?
-- audio/patrol3.mp3 — Dostman, patrol3, Itni raat ko…
-- audio/chase1.mp3 — Dostman, chase, Amaan, ruko!
-- audio/extra_white.mp3 — Dostman, chase2, Abe o safed kapde…
-- audio/giveup1.mp3 — Dostman, giveup, Zyada se zyada…
-- audio/safe1.mp3 — Dostman, safe, Safe room se bahar aao!
-- audio/search1.mp3 — Dostman, search, Kahan chupe ho?
-- audio/extra_sajjan.mp3 — Dostman, search2, Iss sajjan ko…
-- audio/pose1.mp3 — Dostman, pose, Ek minute, pose karne de!
-- audio/caught1.mp3 — Dostman, caught, Amaan pakda gaya!
-- audio/amaan_gate.mp3 — Amaan, amaan_gate, Darwaza band kar diya…
+# Darr Ki Raat — Raaz Mahal
 
-The new MP3s are derived entirely from the 12 user-supplied recordings (not the older third-party speech recordings), with pitch, light EQ, noise reduction, and volume normalization. Dostman has a deeper voice with a subtle room echo; Amaan has a brighter voice. Subtitle snippets are based on recording filenames, not a verified full transcript. Original music and character meshes are preserved; this is a voice and rebranding update, not a redesigned model or legal clearance.
+**An independent 3D Indian horror-comedy stealth game by Amaan (CRiMiNaL786).**  
+**Current web build: V0.2.4**
+
+> “Bas ek interview, phir garma garam chai.” ☕
+
+One late-night assignment. Ten missions. A mansion that refuses to let you leave. Enter Raaz Mahal as Amaan, an aspiring reporter chasing an exclusive story, and survive the unpredictable Dostman.
+
+[▶ **PLAY THE GAME**](https://criminal786.github.io/DarrKiRaat/) · [📱 **ANDROID / RELEASES**](https://github.com/CRiMiNaL786/DarrKiRaat/releases) · [📸 **VISIT OUR INSTAGRAM — @Darr_Ki.Raat**](https://www.instagram.com/Darr_Ki.Raat/)
+
+## Enter Raaz Mahal
+
+<img src="art/mahal-entry.webp" alt="Raaz Mahal game entrance artwork" width="340">
+
+### Features
+
+- **10 connected story missions** — collect evidence, brew chai, investigate, restore power, and find a way out.
+- **Stealth and pursuit** — Dostman reacts to sight and sound; use cupboards, tables, and safe rooms.
+- **Live CCTV surveillance** — check camera feeds to locate Dostman.
+- **Interactive equipment** — rechargeable camera flashes, a battery-powered torch, stamina, and an in-game phone.
+- **Three difficulty modes** — Easy, Hard, and Nightmare.
+- **First- and third-person views**, customizable touch controls, minimap toggle, and adjustable graphics and audio.
+- **Cinematic introduction and ending**, original game soundtrack, and Hindi/Hinglish dialogue.
+
+## Play
+
+| Platform | Link |
+|---|---|
+| PC / mobile web | [Play in your browser](https://criminal786.github.io/DarrKiRaat/) |
+| Android | [Check GitHub Releases for the APK](https://github.com/CRiMiNaL786/DarrKiRaat/releases) |
+
+For mobile, try **Auto** graphics first and adjust according to your device. Android builds are distributed as APKs when published in Releases. If a previous installation uses a different signing key, Android may require uninstalling it first; this deletes its local save data.
+
+## Controls
+
+| Action | Desktop |
+|---|---|
+| Move / look | WASD / Mouse |
+| Sprint | Shift |
+| Interact / hide | E |
+| Torch | F |
+| Camera snap | Q / Right-click |
+| First / third person | V |
+| Phone | P |
+| Pause / map | M / Esc |
+
+Touchscreen players can use the on-screen joystick and action buttons. Customize the control layout in Settings.
+
+## Latest update — V0.2.4: The Arrival
+
+- New fictional Hindi voice for Amaan's opening interview and gate dialogue.
+- Gate dialogue: “Ye darwaza kisne band kiya?”
+- Short Dostman shlok accompanies “The palace is listening.”
+- Deeper Dostman voice recordings and cinematic color grading from earlier updates.
+- Original missions, character models, music and mansion preserved.
+
+## Follow the development
+
+**Official Instagram:** [@Darr_Ki.Raat](https://www.instagram.com/Darr_Ki.Raat/)  
+Visit our account for gameplay reels, trailers, updates and behind-the-scenes content.
+
+Found a bug? [Open a GitHub issue](https://github.com/CRiMiNaL786/DarrKiRaat/issues).
+
+## Credits & disclaimer
+
+- **Creator and developer:** Amaan — [CRiMiNaL786](https://github.com/CRiMiNaL786)
+- **Game technology:** Three.js, HTML, CSS and JavaScript.
+- **Voice and audio credits:** [VOICE_CREDITS.md](audio/VOICE_CREDITS.md). The Amaan intro lines use a fictional synthetic Hindi voice; Dostman's processed recordings are user-provided.
+- **Staff character models:** Kay Lousberg, KayKit Adventurers (CC0 1.0). [Original pack](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47).
+
+Darr Ki Raat is an independent fictional horror-comedy project. It is not affiliated with any political party, government body or other game. Characters, dialogue and events are fictional and satirical.
+
+## Development history
+
+<details>
+<summary>Technical changelog — V0.1.5 to V0.2.4</summary>
 
 ## V0.1.5 — secondary garment rig
 The original shipped GLBs retain their 20-joint body/face rigs and animation clips. `js/cloth-rig.js` adds six runtime garment joints to Amaan and eight to Dostman, with tapered skin weights, damped spring motion, acceleration/turn response, and bounded offsets. It animates loose kurta fabric, shirt/waistcoat sides, sleeves and trousers without replacing the characters, materials, voice assets or motion clips. The same rig runs in gameplay, the character lab, and cinematics. This is mobile-oriented secondary motion, not a full collision-based textile solver.
@@ -71,3 +125,5 @@ Eleven Dostman recordings now have a deeper pitch and formants, and Amaan’s ga
 
 ## V0.2.4 — Intro voice correction
 Amaan's interview and gate lines are newly voiced with the same original fictional Hindi voice. His gate line is now “Ye darwaza kisne band kiya?” in both the cinematic and locked-gate interaction. The corridor shot plays a shortened excerpt of the existing Dostman shlok, timed to “The palace is listening.” The intro is 26.6 seconds (1.6 seconds longer to finish the audio), and the outro, missions, character models, other voice clips and music are unchanged. Skipping the intro stops the cue.
+
+</details>
