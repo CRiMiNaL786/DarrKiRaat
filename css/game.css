@@ -436,3 +436,22 @@ body.cctv-active #hud,body.cctv-active #touch-controls {display:none!important}
 #touch-controls.custom-layout #touch-snap{gap:2px}
 #touch-snap [id^="pip-"]{min-width:6px;width:clamp(6px,1.6vw,10px)}
 @media(max-height:540px) and (orientation:landscape){#layout-editor{display:grid;grid-template-columns:1fr 1fr;align-content:start;justify-items:center;gap:8px}.layout-head,.layout-help{grid-column:1/-1}.layout-preview{grid-row:3/5}.layout-options,.layout-actions{grid-column:2}.layout-help{line-height:1.1}.mode-picker button{min-height:35px;padding:5px 3px}.mode-description{font-size:9px}.menu-content{max-height:calc(100dvh - 48px)}}
+
+/* Single scrolling region per menu. Keep the gameplay touch lock on the canvas. */
+html,body {touch-action:auto}
+#screen-menu,#screen-pause,.menu-content,.menu-settings,.menu-settings-body,#pause-panel-settings,#full-map-canvas {touch-action:pan-y}
+#screen-menu .menu-content {max-height:calc(100dvh - 76px);min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding-bottom:18px}
+.menu-content>* {flex:none}
+.menu-content .menu-settings[open] {overflow:visible}
+.menu-settings .menu-settings-body {max-height:none;overflow:visible}
+#screen-pause>div {max-height:94dvh}
+#screen-pause>div>.scroll-touch {flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#screen-pause>div>div:not(.scroll-touch){flex-shrink:0}
+@media(orientation:portrait) and (pointer:coarse){
+ #subtitle-box{bottom:36dvh;max-width:88vw;pointer-events:none}
+}
+@media(orientation:portrait) and (pointer:coarse){
+ #stamina-wrap{bottom:3px}
+ #stamina-wrap>div:last-child{padding:2px 8px}
+ #stamina-wrap>div:last-child>div:last-child{margin-top:1px}
+}

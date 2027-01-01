@@ -2,15 +2,15 @@
 export const effectiveTier=(choice,touch)=>choice==='auto'?(touch?'low':'medium'):choice;
 export class AdaptiveResolution {
  constructor(choice,touch,dpr){this.touch=touch;this.dpr=dpr;this.select(choice);}
- select(choice){this.choice=choice;this.tier=effectiveTier(choice,this.touch);this.max=Math.min(this.dpr,this.tier==='low'?.85:this.tier==='medium'?(this.touch?1.15:1.5):2);this.ratio=this.max;this.min=Math.min(this.max,this.touch?.5:.7);this.reset();}
+ select(choice){this.choice=choice;this.tier=effectiveTier(choice,this.touch);this.max=Math.min(this.dpr,this.tier==='low'?.85:this.tier==='medium'?(this.touch?1.05:1.5):(this.touch?1.25:2));this.ratio=this.max;this.min=Math.min(this.max,this.touch?(choice==='high'?.7:.5):.7);this.reset();}
  reset(){this.elapsed=0;this.frames=0;this.fast=0;}
  sample(dt){
-  if(this.choice!=='auto'||dt<=0||dt>1){this.reset();return false;}
+  if((this.choice!=='auto'&&!this.touch)||dt<=0||dt>1){this.reset();return false;}
   this.elapsed+=Math.min(dt,.5);this.frames++;
   if(this.elapsed<2)return false;
   const fps=this.frames/this.elapsed;this.elapsed=0;this.frames=0;
   let next=this.ratio;
-  if(fps<27){next=Math.max(this.min,this.ratio-.1);this.fast=0;}
+  if(fps<29){next=Math.max(this.min,this.ratio-.1);this.fast=0;}
   else if(fps>50){if(++this.fast>=3){next=Math.min(this.max,this.ratio+.05);this.fast=0;}}
   else this.fast=0;
   if(Math.abs(next-this.ratio)<.001)return false;

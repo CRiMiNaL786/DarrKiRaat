@@ -11,7 +11,11 @@ globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,heigh
 const auto=new AdaptiveResolution('auto',true,3);assert.equal(auto.tier,'low');assert.equal(auto.ratio,.85);
 for(let i=0;i<200;i++)auto.sample(1/15);assert(auto.ratio<=.55);
 for(let i=0;i<1000;i++)auto.sample(1/60);assert(auto.ratio>.55&&auto.ratio<=.85);
-auto.select('high');assert.equal(auto.tier,'high');assert.equal(auto.ratio,2);
+auto.select('high');assert.equal(auto.tier,'high');assert.equal(auto.ratio,1.25);
+for(let i=0;i<300;i++)auto.sample(1/18);
+assert.equal(auto.ratio,.7);
+assert.equal(auto.tier,'high');
+assert.equal(new AdaptiveResolution('high',false,3).ratio,2);
 assert.equal(loadPreferences({getItem:()=>JSON.stringify({graphics:'medium'})}).graphics,'auto');
 assert.equal(loadPreferences({getItem:()=>JSON.stringify({graphics:'medium',graphicsV17:true})}).graphics,'medium');
 const fog=new PalaceFog(),scene=new THREE.Scene(),m=new THREE.MeshStandardMaterial();scene.add(new THREE.Mesh(new THREE.BoxGeometry(),m));fog.register(scene);fog.setTier('high');

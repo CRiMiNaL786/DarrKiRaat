@@ -37,6 +37,12 @@ const before=workload(),stats=partitionStaticScene(THREE,scene,[exitGate.door.pa
 console.log('Batched scene',stats,'CCTV workload',before,after);assert(stats.split>0&&stats.batchMeshes>100);assert(after.tri<before.tri*.82);assert(after.draws<before.draws*1.25);
 buildCampaignStations();scene.updateMatrixWorld(true);const npcs=new PalaceNPCs({scene,roomBounds:ROOM_BOUNDS,gridToWorld,collidesWall,hasLOS});assert.equal(npcs.actors.length,3);
 for(const a of npcs.actors){assert(a.route.length>=2,a.id+' lacks a walking route');for(const q of a.route){assert(!collidesWall(q.x,q.z,.45,false));}}
+await npcs.load(staffLoader,()=>{});
+for(const a of npcs.actors){
+ assert(a.mixer&&a.actions.Walking_A&&a.actions.Block&&a.actions.Interact);
+ assert.equal(a.body.children.length,1);
+ assert.notEqual(npcs.speak(a,false),npcs.speak(a,false));
+}
 npcs.setActive(true);
 for(let i=0;i<500;i++)for(const a of npcs.actors){const p=a.body.position;npcs.update(.05,{x:999,z:999},{x:999,z:999},{x:p.x,z:p.z});assert(!collidesWall(p.x,p.z,.45,false),a.id+' collision');}
 const npc=npcs.actors[0],p=npc.body.position;assert.equal(npcs.interaction({x:p.x,z:p.z},{x:999,z:999}).type,'npc');assert.equal(npcs.interaction({x:p.x,z:p.z},{x:p.x,z:p.z}),null);npcs.setActive(false);
@@ -69,5 +75,13 @@ for(let i=0;i<CCTV_FEEDS.length;i++){
 for(const [r,c] of CCTV_CONSOLES){Object.assign(player,gridToWorld(r,c,{}));assert(canUseCCTV());assert(!collidesWall(player.x,player.z,.5,false));}
 console.log('PASS actual Three.js r'+THREE.REVISION+' scene: '+meshes+' meshes, '+inst+' instanced parts, 26 doors, 25 hiding spots, 4 grounded items and 24 new stations; rendered leaf transforms match collision at four animation angles.');
 `
-vm.runInContext(code,env);
+globalThis.self=globalThis;
+globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
+globalThis.ProgressEvent??=class{};
+const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+env.staffLoader={loadAsync(path){
+ const b=fs.readFileSync(require('path').join(__dirname,'..',path));
+ return new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
+}};
+await vm.runInContext('(async()=>{'+code+'})()',env);
 })().catch(e=>{console.error(e);process.exit(1)});
