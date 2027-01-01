@@ -65,3 +65,6 @@ High previously adapted down to just 0.70 drawing-buffer pixels per CSS pixel on
 
 ## V0.2.2 — Cinematic color grading
 The existing material/fog shader now applies a luminance-dependent display-space grade on every graphics tier: cooler shadow tones, amber highlights, restrained burgundy and a skin-tone protection weight. The grade blends in a crimson cast during pursuit and eases out without flashes. No fullscreen post-process, additional render targets, changes to resolution limits or extra lights. The existing fog/background match, torch contrast and CCTV readability remain intact. The synchronized **Color Grade: Cinematic / Classic** setting is saved with other preferences; Classic retains V0.2.1 shading. Rollback reference: `e68b0e85804796b87f45463dff663fcbb80bd6a4`.
+
+## V0.2.3 — Voice tone update
+Eleven Dostman recordings now have a deeper pitch and formants, and Amaan’s gate dialogue has a separately adjusted voice. Playback durations and triggers are preserved. Existing music, missions, graphics, maps and characters remain unchanged. The interview reply remains a cinematic caption pending voice recording.

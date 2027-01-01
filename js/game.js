@@ -237,7 +237,7 @@ let scareView = null;
     "spatial": true,
     "expectedPath": "audio/patrol1.mp3",
     "files": [
-      "./audio/patrol1.mp3?v=0.1.1"
+      "./audio/patrol1.mp3?v=0.2.3"
     ],
     "subtitle": "Angena gatram… nyayena rajyam…",
     "duration": 9.53
@@ -250,7 +250,7 @@ let scareView = null;
     "spatial": true,
     "expectedPath": "audio/patrol2.mp3",
     "files": [
-      "./audio/patrol2.mp3?v=0.1.1"
+      "./audio/patrol2.mp3?v=0.2.3"
     ],
     "subtitle": "Dost kahan ho?",
     "duration": 4.41
@@ -263,7 +263,7 @@ let scareView = null;
     "spatial": true,
     "expectedPath": "audio/patrol3.mp3",
     "files": [
-      "./audio/patrol3.mp3?v=0.1.1"
+      "./audio/patrol3.mp3?v=0.2.3"
     ],
     "subtitle": "Itni raat ko…",
     "duration": 3.5
@@ -276,7 +276,7 @@ let scareView = null;
     "spatial": true,
     "expectedPath": "audio/chase1.mp3",
     "files": [
-      "./audio/chase1.mp3?v=0.1.1"
+      "./audio/chase1.mp3?v=0.2.3"
     ],
     "subtitle": "Amaan, ruko!",
     "duration": 3.53
@@ -289,7 +289,7 @@ let scareView = null;
     "spatial": true,
     "expectedPath": "audio/extra_white.mp3",
     "files": [
-      "./audio/extra_white.mp3?v=0.1.1"
+      "./audio/extra_white.mp3?v=0.2.3"
     ],
     "subtitle": "Abe o safed kapde…",
     "duration": 3.81
@@ -302,7 +302,7 @@ let scareView = null;
     "spatial": true,
     "expectedPath": "audio/giveup1.mp3",
     "files": [
-      "./audio/giveup1.mp3?v=0.1.1"
+      "./audio/giveup1.mp3?v=0.2.3"
     ],
     "subtitle": "Zyada se zyada…",
     "duration": 3.5
@@ -315,7 +315,7 @@ let scareView = null;
     "spatial": true,
     "expectedPath": "audio/safe1.mp3",
     "files": [
-      "./audio/safe1.mp3?v=0.1.1"
+      "./audio/safe1.mp3?v=0.2.3"
     ],
     "subtitle": "Safe room se bahar aao!",
     "duration": 4.0
@@ -328,7 +328,7 @@ let scareView = null;
     "spatial": true,
     "expectedPath": "audio/search1.mp3",
     "files": [
-      "./audio/search1.mp3?v=0.1.1"
+      "./audio/search1.mp3?v=0.2.3"
     ],
     "subtitle": "Kahan chupe ho?",
     "duration": 4.47
@@ -341,7 +341,7 @@ let scareView = null;
     "spatial": true,
     "expectedPath": "audio/extra_sajjan.mp3",
     "files": [
-      "./audio/extra_sajjan.mp3?v=0.1.1"
+      "./audio/extra_sajjan.mp3?v=0.2.3"
     ],
     "subtitle": "Iss sajjan ko…",
     "duration": 3.11
@@ -354,7 +354,7 @@ let scareView = null;
     "spatial": false,
     "expectedPath": "audio/pose1.mp3",
     "files": [
-      "./audio/pose1.mp3?v=0.1.1"
+      "./audio/pose1.mp3?v=0.2.3"
     ],
     "subtitle": "Ek minute, pose karne de!",
     "duration": 3.29
@@ -367,7 +367,7 @@ let scareView = null;
     "spatial": false,
     "expectedPath": "audio/caught1.mp3",
     "files": [
-      "./audio/caught1.mp3?v=0.1.1"
+      "./audio/caught1.mp3?v=0.2.3"
     ],
     "subtitle": "Amaan pakda gaya!",
     "duration": 5.88
@@ -380,7 +380,7 @@ let scareView = null;
     "spatial": false,
     "expectedPath": "audio/amaan_gate.mp3",
     "files": [
-      "./audio/amaan_gate.mp3?v=0.1.1"
+      "./audio/amaan_gate.mp3?v=0.2.3"
     ],
     "subtitle": "Darwaza band kar diya…",
     "duration": 4.13

@@ -13,3 +13,6 @@
 - audio/amaan_gate.mp3 — Amaan, amaan_gate, Darwaza band kar diya…
 
 The new MP3s are derived entirely from the 12 user-supplied recordings (not the older third-party speech recordings), with pitch, light EQ, noise reduction, and volume normalization. Dostman has a deeper voice with a subtle room echo; Amaan has a brighter voice. Subtitle snippets are based on recording filenames, not a verified full transcript. Original music and character meshes are preserved; this is a voice and rebranding update, not a redesigned model or legal clearance.
+
+## V0.2.3 — Voice tone update
+All eleven existing Dostman clips have received an additional pitch/formant shift (0.87) and Amaan’s existing gate recording a separate shift (0.84), with unchanged playback timing, light EQ and peak limiting. Both retain the user-provided spoken words. Voice processing changes the sound but does not guarantee speaker anonymity. The interview reply remains a caption pending a replacement performance.
