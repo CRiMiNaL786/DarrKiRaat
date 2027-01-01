@@ -45,3 +45,8 @@ Mobile High retains PBR materials and uses two fog samples, the shipped rigged h
 Noor (Canteen), Iqbal (Archive) and Bheema (Workshop) are costumed palace staff. They walk, face Amaan when speaking, react defensively to danger and have rotating Hinglish hints. Dialogue is text only. Staff assets load in the background. Missing models disable their own conversation prompt.
 
 Staff model credits: Kay Lousberg, KayKit Adventurers, CC0 1.0. [Original pack](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47). Rogue, Mage and Barbarian have been repacked with embedded textures and only Idle, Walking_A, Interact and Block retained.
+
+## V0.1.9 — Solid furniture and mission access
+The 15 original detailed props (canteen counters, printing press and paper stacks, library bookshelves/clock/desk, press hall podium and tripod) now register their rendered world-space footprints in the existing collision spatial hash. Amaan, Dostman and the palace staff cannot walk through them; the third-person camera retracts along a checked segment. The existing hide actions still allow deliberate entry under eligible tables or into cupboards.
+
+Dostman's route planner now uses a static 1 m navigation lattice including furniture and open-door clearances, with short cached waypoints; live doors still require opening and safe rooms stay excluded. NPC body clearance increased. No mission objectives, durations, character models, graphics profiles, or saved-game keys changed. Mission 1's four pickups and 8-second chai task, mission 9's copies and upload, all 24 station approaches and the mission 6 recorder approach are tested in the actual Three.js scene. See `node tests/performance-scene.cjs` (Three.js r160).

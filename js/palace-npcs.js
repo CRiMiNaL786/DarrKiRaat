@@ -6,7 +6,7 @@ const cast=[
 ];
 export class PalaceNPCs {
  constructor({scene,roomBounds,gridToWorld,collidesWall,hasLOS}){
-  this.actors=[];this.clear=(x,z)=>!collidesWall(x,z,.45,false);this.hasLOS=hasLOS;this.root=new THREE.Group();scene.add(this.root);this.root.name='Raaz Mahal staff';this.root.visible=false;
+  this.actors=[];this.clear=(x,z)=>!collidesWall(x,z,.65,false);this.hasLOS=hasLOS;this.root=new THREE.Group();scene.add(this.root);this.root.name='Raaz Mahal staff';this.root.visible=false;
   for(const [id,name,model,height,lines] of cast){
    const [,r1,c1,r2,c2]=roomBounds.find(b=>b[0]===id)||[];const candidates=[];
    for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++){const p=gridToWorld(r,c,{});if(this.clear(p.x,p.z))candidates.push(p);}

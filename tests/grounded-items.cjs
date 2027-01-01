@@ -49,12 +49,13 @@ region('    function buildDetailedRooms()','    function makeProductLabel(')+
 region('    function makeProductLabel(','    function registerTableHideSpot(')+
 `
 const missionItems=[],pressGearWheels=[];
+const obstacles=[];function addPalaceObstacle(x,z,w,d){obstacles.push({x,z,w,d});}
 function isWall(r,c){return MAP[r][c]==='1';}
 let recLedMesh,clockPendulum;
 const makePlaqueTex=()=>null,makePosterTex=()=>null,makeBookshelfTex=()=>null,makeNewspaperBundleTex=()=>null;
 
 buildDetailedRooms();
-assert.equal(missionItems.length,4);
+assert.equal(missionItems.length,4);assert.equal(obstacles.length,15);
 const expected={chai_patti:'canteen',doodh:'canteen',tape:'print',adrak:'library'};
 for(const item of missionItems){
  const b=new THREE.Box3().setFromObject(item.mesh),s=new THREE.Box3().setFromObject(item.support);

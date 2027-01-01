@@ -9,7 +9,7 @@ import { CharacterAnimator, fitModel, ScareView } from './characters.js?v=0.1.6'
 import {AdaptiveResolution,partitionStaticScene} from './render-performance.js?v=0.1.8';
 import {CharacterDetail} from './character-detail.js?v=0.1.8';
 import {PalaceFog} from './palace-fog.js?v=0.1.8';
-import {PalaceNPCs} from './palace-npcs.js?v=0.1.8';
+import {PalaceNPCs} from './palace-npcs.js?v=0.1.9';
 let scareView = null;
 
     // =========================================================================
@@ -908,7 +908,7 @@ let scareView = null;
       const ch = MAP[r][c];
       return ch === 'S' || ch === 'Z';
     }
-    function collidesWall(x, z, rad = 0.5, blocksEnemySafe = false) {
+    function collidesWall(x, z, rad = 0.5, blocksEnemySafe = false, plannedDoors = false) {
       const cMin = Math.floor((x - rad) / TILE + COLS * 0.5);
       const cMax = Math.floor((x + rad) / TILE + COLS * 0.5);
       const rMin = Math.floor((z - rad) / TILE + ROWS * 0.5);
@@ -924,7 +924,7 @@ let scareView = null;
           }
         }
       }
-      return roomDoors.some(d=>doorLeafHits(d,x,z,rad));
+      return roomDoors.some(d=>doorLeafHits(d,x,z,rad,plannedDoors?Math.PI/2:d.angle));
     }
     function hasLOS(x1, z1, x2, z2) {
       // Closed and moving door leaves interrupt sight as well as movement.
@@ -974,6 +974,88 @@ let scareView = null;
       let cur = targetIdx;
       while (bfsParent[cur] !== startIdx && bfsParent[cur] !== -1) cur = bfsParent[cur];
       return bfsLastResult={ r: (cur / COLS) | 0, c: cur % COLS };
+    }
+
+    // Furniture-aware route field. Build once after the world and all stations.
+    // Open-door footprints are used for planning only; actual leaves still
+    // obstruct movement, and requestEnemyDoor opens them when approached.
+    let enemyNav=null;
+    function buildEnemyNavigation(){
+      const width=COLS*TILE+1,height=ROWS*TILE+1,x0=-COLS*TILE*.5,z0=-ROWS*TILE*.5;
+      const size=width*height,links=new Uint8Array(size),open=new Uint8Array(size);
+      const point=i=>({x:x0+i%width,z:z0+Math.floor(i/width)});
+      const clear=(x,z,rad=.51)=>!collidesWall(x,z,rad,true,true);
+      for(let i=0;i<size;i++){const p=point(i);open[i]=+clear(p.x,p.z);}
+      const dirs=[1,-1,width,-width];
+      const line=(a,b,rad=.51)=>{
+        const steps=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.2);
+        for(let j=0;j<=steps;j++){
+          const t=j/Math.max(1,steps);if(!clear(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,rad))return false;
+        }
+        return true;
+      };
+      for(let i=0;i<size;i++)if(open[i]){
+        const p=point(i),c=i%width,r=Math.floor(i/width);
+        for(let k=0;k<4;k++){
+          if((k===0&&c===width-1)||(k===1&&c===0)||(k===2&&r===height-1)||(k===3&&r===0))continue;
+          const j=i+dirs[k];if(open[j]&&line(p,point(j)))links[i]|=1<<k;
+        }
+      }
+      const distance=new Int32Array(size),queue=new Int32Array(size);
+      let previousGoal=-1;
+      function nearest(x,z,mustConnect=false){
+        const c=Math.round(x-x0),r=Math.round(z-z0);let best=-1,d=Infinity;
+        for(let rr=Math.max(0,r-4);rr<=Math.min(height-1,r+4);rr++)for(let cc=Math.max(0,c-4);cc<=Math.min(width-1,c+4);cc++){
+          const i=rr*width+cc;if(!open[i]||!links[i])continue;
+          const p=point(i),dd=(x-p.x)**2+(z-p.z)**2;
+          if(dd<d&&(!mustConnect||line({x,z},p,.45))){d=dd;best=i;}
+        }
+        return best;
+      }
+      function field(goal){
+        if(goal===previousGoal)return;previousGoal=goal;distance.fill(-1);
+        let head=0,tail=0;queue[tail++]=goal;distance[goal]=0;
+        while(head<tail){
+          const i=queue[head++];
+          for(let k=0;k<4;k++)if(links[i]&(1<<k)){
+            const j=i+dirs[k];if(distance[j]!==-1)continue;
+            distance[j]=distance[i]+1;queue[tail++]=j;
+          }
+        }
+      }
+      function target(x,z){if(clear(x,z))return {x,z};const i=nearest(x,z);return i>=0?point(i):{x,z};}
+      function computeStep(x,z,gx,gz){
+        const a={x,z},b=target(gx,gz);
+        if(Math.hypot(b.x-x,b.z-z)<8&&line(a,b,.45))return b;
+        const start=nearest(x,z,true),goal=nearest(b.x,b.z);
+        if(start<0||goal<0)return a;
+        field(goal);
+        if(distance[start]<0)return a;
+        let i=start,best=point(i);
+        // Look ahead along the distance gradient to avoid stair-step walking.
+        for(let n=0;n<6&&distance[i]>0;n++){
+          let next=i;
+          for(let k=0;k<4;k++)if(links[i]&(1<<k)){
+            const j=i+dirs[k];if(distance[j]===distance[i]-1){next=j;break;}
+          }
+          if(next===i)break;
+          const candidate=point(next);if(!line(a,candidate,.45))break;
+          best=candidate;i=next;
+        }
+        if(i===goal&&line(a,b,.45))return b;
+        return best;
+      }
+      let cached=null;
+      function step(x,z,gx,gz,now=performance.now()){
+        // Reuse a short, verified straight segment between navigation updates.
+        if(cached&&now>=cached.time&&now-cached.time<220&&
+          Math.hypot(x-cached.x,z-cached.z)<1.6&&
+          Math.hypot(gx-cached.gx,gz-cached.gz)<1.4&&
+          Math.hypot(x-cached.step.x,z-cached.step.z)>.16)return cached.step;
+        const next=computeStep(x,z,gx,gz);
+        cached={x,z,gx,gz,time:now,step:next};return next;
+      }
+      enemyNav={step,target,reset:()=>{cached=null;}};
     }
 
     // =========================================================================
@@ -1473,7 +1555,7 @@ let scareView = null;
         [18,'Constructing the mansion',()=>buildInstancedMansion()],
         [32,'Preparing rooms and furnishings',()=>{buildDetailedRooms();dressPalace();}],
         [44,'Installing doors and security cameras',()=>{buildCupboards();buildRoomDoors();buildCCTV();sanitizeHideSpots();partitionStaticScene(THREE,scene,[exitGate.door.parent,...missionItems.flatMap(t=>[t.mesh,t.support]),...roomDoors.flatMap(d=>d.leaves.map(l=>l.hinge)),recLedMesh,clockPendulum,...pressGearWheels]);}],
-        [55,'Preparing missions and character rigs',()=>{buildCampaignStations();buildMitraman();amaanChar.init();palaceNPCs=new PalaceNPCs({scene,roomBounds:ROOM_BOUNDS,gridToWorld,collidesWall,hasLOS});}]
+        [55,'Preparing missions and character rigs',()=>{buildCampaignStations();buildEnemyNavigation();buildMitraman();amaanChar.init();palaceNPCs=new PalaceNPCs({scene,roomBounds:ROOM_BOUNDS,gridToWorld,collidesWall,hasLOS});}]
       ];
       const finalize=()=>{
         drawMitramanFaceCanvas(document.getElementById('jumpscare-canvas'), true);
@@ -2811,6 +2893,15 @@ let scareView = null;
       const bundleMat = makePalacePBR('paper',{map:makeNewspaperBundleTex()});
       const pos = (r, c) => gridToWorld(r+9, c+9, { x: 0, z: 0 });
 
+      // Register physical furniture from the same world-space geometry we render.
+      // No per-frame bounding-box work; the existing spatial hash serves actors.
+      const solid=(object,name)=>{
+        object.name='Solid furniture: '+name;
+        object.updateWorldMatrix(true,true);
+        const b=new THREE.Box3().setFromObject(object);
+        addPalaceObstacle((b.min.x+b.max.x)*.5,(b.min.z+b.max.z)*.5,b.max.x-b.min.x,b.max.z-b.min.z);
+      };
+
       // Hanging Brass Chandeliers in Central Hall
       [5, 11, 17].forEach(r => {
         const p = pos(r, 11);
@@ -2879,13 +2970,13 @@ let scareView = null;
       }
       counter1.add(cBase, cWood, cTop, canister, kettle);
       counter1.position.set(c1.x, 0, c1.z);
-      scene.add(counter1);
+      scene.add(counter1); solid(counter1,"Canteen serving counter");
 
       const c2 = pos(12, 4);
       const counter2 = new THREE.Group();
       const c2Base = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.95, 1.35), tealMetalMat); c2Base.position.y = 0.475;
       const c2Top = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.1, 1.5), counterTopMat); c2Top.position.y = 0.98;
-      counter2.add(c2Base, c2Top); counter2.position.set(c2.x, 0, c2.z + 1.1); scene.add(counter2);
+      counter2.add(c2Base, c2Top); counter2.position.set(c2.x, 0, c2.z + 1.1); scene.add(counter2); solid(counter2,"Canteen second counter");
 
       const menuP = pos(7, 4);
       const menuBoard = new THREE.Mesh(
@@ -2917,13 +3008,13 @@ let scareView = null;
         pressGearWheels.push(wheel);
       });
       press.position.set(prP.x + 0.8, 0, prP.z);
-      scene.add(press);
+      scene.add(press); solid(press,"Printing press");
 
       let tapeSupport=null;
       [[8, 16], [12, 17], [11, 20]].forEach(([r, c]) => {
         const p = pos(r, c);
         const stack = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.55, 1.1), bundleMat);
-        stack.position.set(p.x, 0.775, p.z); scene.add(stack);
+        stack.position.set(p.x, 0.775, p.z); scene.add(stack); solid(stack,"Newspaper stack "+r+","+c);
         if(r===12&&c===17)tapeSupport=stack;
       });
 
@@ -2944,7 +3035,7 @@ let scareView = null;
         const north = r === 1;
         const shelf = new THREE.Mesh(new THREE.BoxGeometry(north ? 3.2 : 0.85, 3.5, north ? 0.85 : 3.2), bookMat);
         shelf.position.set(north ? p.x : p.x - 1.45, 1.75, north ? p.z - 1.45 : p.z);
-        scene.add(shelf);
+        scene.add(shelf); solid(shelf,"Library bookshelf "+r+","+c);
       });
 
       // Swinging Grandfather Clock in Library
@@ -2958,12 +3049,12 @@ let scareView = null;
       clockPendulum.add(pRod, pBob);
       clockG.add(clkBody, clkFace, clockPendulum);
       clockG.position.set(clkP.x, 0, clkP.z - 1.2);
-      scene.add(clockG);
+      scene.add(clockG); solid(clockG,"Grandfather clock");
 
       // Study Desk & Adrak in Grand Library
       const deskP = pos(4, 4);
       const desk = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 1.2), darkWoodMat);
-      desk.position.set(deskP.x, 0.45, deskP.z); scene.add(desk);
+      desk.position.set(deskP.x, 0.45, deskP.z); scene.add(desk); solid(desk,"Library study desk");
       const gingerPlate=new THREE.Mesh(new THREE.CylinderGeometry(.27,.23,.032,16),counterTopMat);
       gingerPlate.position.set(deskP.x+.35,.916,deskP.z+.05);scene.add(gingerPlate);
       createMissionItem('adrak','Adrak',gingerPlate,0,0,'ginger',-.24);
@@ -2976,7 +3067,7 @@ let scareView = null;
         const mic = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.35, 6), goldMat); mic.position.set(mx, 1.3, 0.2);
         pod.add(mic);
       });
-      pod.add(podBody); pod.position.set(podP.x, 0, podP.z); scene.add(pod);
+      pod.add(podBody); pod.position.set(podP.x, 0, podP.z); scene.add(pod); solid(pod,"Press Hall podium");
 
       const camP = pos(4, 18);
       const tripod = new THREE.Group();
@@ -2984,7 +3075,7 @@ let scareView = null;
       const camBox = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.7), darkStoneMat); camBox.position.y = 1.45;
       recLedMesh = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
       recLedMesh.position.set(0.15, 1.55, -0.36);
-      tripod.add(leg, camBox, recLedMesh); tripod.position.set(camP.x, 0, camP.z); scene.add(tripod);
+      tripod.add(leg, camBox, recLedMesh); tripod.position.set(camP.x, 0, camP.z); scene.add(tripod); solid(tripod,"Press Hall camera tripod");
 
       // Safe rooms now use the same solid framed door system, with green plaques.
     }
@@ -3633,7 +3724,7 @@ let scareView = null;
       gridToWorld(18, 20, _tmpW);
       enemy.x = _tmpW.x; enemy.z = _tmpW.z;
       enemy.root.position.set(enemy.x, 0, enemy.z);
-      enemy.state = 'patrol'; enemy.wpIdx = 0;enemy.tracker=new EnemyTracker();enemy.searchQueue=[];enemy.pressWait=0;sound.setThreat('patrol');
+      enemyNav?.reset();enemy.state = 'patrol'; enemy.wpIdx = 0;enemy.tracker=new EnemyTracker();enemy.searchQueue=[];enemy.pressWait=0;sound.setThreat('patrol');
       if (enemy.animator) { enemy.animator.oneShot = 0; enemy.animator.play('Idle', false, true); }
       if (amaanChar.animator) { amaanChar.animator.oneShot = 0; amaanChar.animator.play('Idle', false, true); }
       enemy.chaseTimer = 0; enemy.stateTimer = 0; enemy.poseTimer = 0;enemy.heardNoiseId=0;enemy.searchTravel=0;enemy.targetX=enemy.x;enemy.targetZ=enemy.z;
@@ -4023,13 +4114,16 @@ let scareView = null;
         const maxDist = 2.8;
         const backX = Math.sin(player.yaw), backZ = Math.cos(player.yaw);
         const rightX = Math.cos(player.yaw) * 0.4, rightZ = -Math.sin(player.yaw) * 0.4;
-        let camDist = maxDist;
-        for (let d = 0.5; d <= maxDist; d += 0.25) {
-          if (collidesWall(player.x + backX * d + rightX, player.z + backZ * d + rightZ, 0.3, false)) {
-            camDist = Math.max(0.45, d - 0.3); break;
+        const camDX=backX*maxDist+rightX,camDZ=backZ*maxDist+rightZ;
+        let fraction=1;
+        const steps=Math.ceil(Math.hypot(camDX,camDZ)/.12);
+        for(let i=1;i<=steps;i++){
+          const t=i/steps;
+          if(collidesWall(player.x+camDX*t,player.z+camDZ*t,.23,false)){
+            fraction=(i-1)/steps;break;
           }
         }
-        camera.position.set(player.x + backX * camDist + rightX, Math.max(0.75, Math.min(3.5, 2.05 - player.pitch * 0.7 + bobY * 0.5)), player.z + backZ * camDist + rightZ);
+        camera.position.set(player.x+camDX*fraction,Math.max(0.75,Math.min(3.5,2.05-player.pitch*.7+bobY*.5)),player.z+camDZ*fraction);
         camera.rotation.set(player.pitch * 0.65 - 0.08, player.yaw, 0, 'YXZ');
       } else {
         camera.position.set(player.x, player.y + bobY, player.z);
@@ -4167,17 +4261,14 @@ let scareView = null;
         const office=typeof campaign!=='undefined'&&campaign.index===3&&enemy.wpIdx%3===1;
         const wp=special?[12,27]:office?[3,26]:PATROL_POINTS[enemy.wpIdx];
         gridToWorld(wp[0], wp[1], _tmpW);
-        goalX = _tmpW.x; goalZ = _tmpW.z; enemy.glow.color.setHex(0xd97706);
+        const wpTarget=enemyNav?.target(_tmpW.x,_tmpW.z)??_tmpW;
+        goalX = wpTarget.x; goalZ = wpTarget.z; enemy.glow.color.setHex(0xd97706);
         if(Math.hypot(goalX-enemy.x,goalZ-enemy.z)<.85){if(special){stationary='scan';}else enemy.wpIdx=(enemy.wpIdx+1)%PATROL_POINTS.length;}
       }
 
       if (!stationary) {
-        worldToGrid(enemy.x, enemy.z, _tmpG1); worldToGrid(goalX, goalZ, _tmpG2);
-        let stepX = goalX, stepZ = goalZ;
-        if (_tmpG1.r !== _tmpG2.r || _tmpG1.c !== _tmpG2.c) {
-          const nextCell = getNextStepBFS(_tmpG1.r, _tmpG1.c, _tmpG2.r, _tmpG2.c);
-          if (nextCell) { gridToWorld(nextCell.r, nextCell.c, _tmpW); stepX = _tmpW.x; stepZ = _tmpW.z; }
-        }
+        const routeStep=enemyNav?.step(enemy.x,enemy.z,goalX,goalZ,now)??{x:goalX,z:goalZ};
+        const stepX=routeStep.x,stepZ=routeStep.z;
         // Enemy can push ordinary doors open when approaching its next route cell.
         // Safe-room doors are never opened by Dostman.
         const waitingForDoor=requestEnemyDoor(stepX,stepZ);
@@ -4186,8 +4277,12 @@ let scareView = null;
         const travel=Math.min(moveSpeed*dt,Math.hypot(stepX-enemy.x,stepZ-enemy.z));
         const vx = Math.sin(ang) * travel, vz = Math.cos(ang) * travel;
         const ox=enemy.x,oz=enemy.z;
-        if (!collidesWall(enemy.x + vx, enemy.z, 0.45, true)) enemy.x += vx;
-        if (!collidesWall(enemy.x, enemy.z + vz, 0.45, true)) enemy.z += vz;
+        if(!collidesWall(enemy.x+vx,enemy.z+vz,.45,true)){
+          enemy.x+=vx;enemy.z+=vz;
+        }else{
+          if(!collidesWall(enemy.x+vx,enemy.z,.45,true))enemy.x+=vx;
+          if(!collidesWall(enemy.x,enemy.z+vz,.45,true))enemy.z+=vz;
+        }
         actualEnemySpeed=dt>0?Math.hypot(enemy.x-ox,enemy.z-oz)/dt:0;
 
         let diff = ang - enemy.yaw;
