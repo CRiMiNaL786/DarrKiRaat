@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import {CinematicDirector} from './cinematics.js?v=0.1.6';
 import {CHAPTERS,STATIONS,Campaign,loadCheckpoint,saveCheckpoint,MODES,normalizeMode} from './campaign.js?v=0.1.1';
-import {loadPreferences,savePreferences,CONTROL_IDS,orientation,controlDimensions,effectiveLayout,defaultLayout,clampControl,intersects} from './settings.js?v=0.1.8';
+import {loadPreferences,savePreferences,CONTROL_IDS,orientation,controlDimensions,effectiveLayout,defaultLayout,clampControl,intersects} from './settings.js?v=0.2.2';
 import {EnemyTracker} from './tracker.js?v=3.0';
 import {acousticDistance,stepRadius} from './stealth.js?v=2.9';
 import {contactReply} from './phone-dialogue.js?v=0.1.1';
 import { CharacterAnimator, fitModel, ScareView } from './characters.js?v=0.1.6';
 import {AdaptiveResolution,partitionStaticScene,applyTextureClarity} from './render-performance.js?v=0.2.1';
 import {CharacterDetail} from './character-detail.js?v=0.1.8';
-import {PalaceFog} from './palace-fog.js?v=0.1.8';
+import {PalaceFog} from './palace-fog.js?v=0.2.2';
 import {PalaceNPCs} from './palace-npcs.js?v=0.1.9';
 let scareView = null;
 
@@ -4588,7 +4588,8 @@ let scareView = null;
         amaanChar.detail?.update(graphicsTier==='high'&&!isTouchCapable&&amaanChar.root.visible,dist(amaanChar.root));
         enemy.detail?.update(graphicsTier==='high'&&!isTouchCapable,dist(enemy.root));
       }
-      palaceFog.update(view,now,!cctv&&torchSpot.intensity>1,gameState==='playing'&&!cctv);
+      const grade=prefs.colorGrade&&!cctv&&['playing','paused','phone','menu','chapter','gameover','victory'].includes(gameState);
+      palaceFog.update(view,now,!cctv&&torchSpot.intensity>1,gameState==='playing'&&!cctv,grade,gameState==='playing'&&enemy.state==='chase');
       const visible=enemy.root.visible;
       if(dist(enemy.root)>view.far+4)enemy.root.visible=false;
       if(visible&&enemy.root.visible){
@@ -4605,7 +4606,7 @@ let scareView = null;
       const dt = Math.min(0.05, rawDt);
       lastTime = now;
       if(gameState==='cinematic'&&cinematic?.active){
-        palaceFog.uniforms.palaceFogActive.value=0;
+        palaceFog.uniforms.palaceFogActive.value=0;palaceFog.setGrade(now,false);
         try{cinematic.draw(rawDt,now,camera.aspect);}catch(e){console.warn('Cinematic rendering fallback',e);cinematic.finish();}
         return;
       }
@@ -4677,7 +4678,7 @@ let scareView = null;
 
       updatePalaceLights(now);
       if(gameState==='disclaimer')return;
-      if (gameState === "jumpscare" && scareView){palaceFog.uniforms.palaceFogActive.value=0;scareView.draw(renderer, dt, camera.aspect);}
+      if (gameState === "jumpscare" && scareView){palaceFog.uniforms.palaceFogActive.value=0;palaceFog.setGrade(now,false);scareView.draw(renderer, dt, camera.aspect);}
       else if(cctvActive&&gameState==='playing')drawCCTV(now);
       else renderPalace(camera,now);
     }
@@ -4934,6 +4935,9 @@ let scareView = null;
           document.getElementById(tag+'-'+key+'-value').textContent=prefs[key]+'%';
         }
         document.getElementById(tag+'-graphics').value=prefs.graphics;
+        const gradeBtn=document.getElementById(tag+'-grade');
+        gradeBtn.textContent='COLOR GRADE: '+(prefs.colorGrade?'CINEMATIC':'CLASSIC');
+        gradeBtn.setAttribute('aria-pressed',String(prefs.colorGrade));
       }
       sound.musicVolume=prefs.music/100;
       for(const key of ['music-vol','pause-music-vol'])document.getElementById(key).value=String(prefs.music);
@@ -4996,6 +5000,9 @@ let scareView = null;
       for(const tag of ['menu','pause']){
         document.getElementById(tag+'-minimap').addEventListener('click',toggleMinimap);
         document.getElementById(tag+'-layout').addEventListener('click',openLayout);
+        document.getElementById(tag+'-grade').addEventListener('click',()=>{
+          prefs.colorGrade=!prefs.colorGrade;savePrefs();syncPreferencesUI();
+        });
         for(const key of ['voice','effects','sensitivity']){
           const slider=document.getElementById(tag+'-'+key);
           slider.addEventListener('input',()=>{

@@ -61,3 +61,7 @@ Verification: `node tests/immersion-hud.cjs`, `node tests/performance-scene.cjs`
 
 ## V0.2.1 — Sharp High graphics
 High previously adapted down to just 0.70 drawing-buffer pixels per CSS pixel on touch devices, causing pronounced upscaling and staircase edges on high-density Android screens. Mobile High now ranges from 1.40–1.85× (clamped to native DPR), Medium from 0.85–1.25×, and Auto/Low keep their previous performance-first range. The renderer requests MSAA edge smoothing, and High uses up to 4× anisotropic color-texture filtering where supported. Medium uses up to 2×. Camcorder scanlines are much fainter on High. The actual 3D drawing-buffer resolution and scale are visible in settings. No map, lighting, HUD behavior or mission logic changes. Sharper High costs additional GPU work; Auto remains the recommended choice if frame rate is more important.
+
+
+## V0.2.2 — Cinematic color grading
+The existing material/fog shader now applies a luminance-dependent display-space grade on every graphics tier: cooler shadow tones, amber highlights, restrained burgundy and a skin-tone protection weight. The grade blends in a crimson cast during pursuit and eases out without flashes. No fullscreen post-process, additional render targets, changes to resolution limits or extra lights. The existing fog/background match, torch contrast and CCTV readability remain intact. The synchronized **Color Grade: Cinematic / Classic** setting is saved with other preferences; Classic retains V0.2.1 shading. Rollback reference: `e68b0e85804796b87f45463dff663fcbb80bd6a4`.

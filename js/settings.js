@@ -2,7 +2,7 @@
 export const PREFERENCE_KEY='mkr-preferences-v32';
 export const CONTROL_IDS=['joy-zone','touch-use','touch-snap','touch-torch','touch-run'];
 const bounds=(v,n,min,max)=>Number.isFinite(Number(v))&&v!==null?Math.max(min,Math.min(max,Number(v))):n;
-const defaults=()=>({mode:'hard',map:{},music:62,voice:100,effects:100,brightness:125,sensitivity:100,graphics:'auto',touch:true,muted:false,layouts:{}});
+const defaults=()=>({mode:'hard',map:{},music:62,voice:100,effects:100,brightness:125,sensitivity:100,graphics:'auto',colorGrade:true,touch:true,muted:false,layouts:{}});
 export function loadPreferences(storage){
  const d=defaults();let src={};
  try{src=JSON.parse(storage?.getItem(PREFERENCE_KEY)||'{}')||{};}catch{}
@@ -12,6 +12,7 @@ export function loadPreferences(storage){
  d.brightness=bounds(src.brightness,125,80,200);d.sensitivity=bounds(src.sensitivity,100,50,180);
  d.graphics=['auto','low','medium','high'].includes(src.graphics)?src.graphics:'auto';
  if(!src.graphicsV17&&d.graphics==='medium')d.graphics='auto';d.graphicsV17=true;
+ d.colorGrade=src.colorGrade!==false;
  d.touch=src.touch!==false;d.muted=src.muted===true;
  for(const orientation of ['portrait','landscape']){
   const layout=src.layouts?.[orientation];if(!layout)continue;
