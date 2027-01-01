@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {CinematicDirector} from './cinematics.js?v=0.1.6';
+import {CinematicDirector} from './cinematics.js?v=0.2.4';
 import {CHAPTERS,STATIONS,Campaign,loadCheckpoint,saveCheckpoint,MODES,normalizeMode} from './campaign.js?v=0.1.1';
 import {loadPreferences,savePreferences,CONTROL_IDS,orientation,controlDimensions,effectiveLayout,defaultLayout,clampControl,intersects} from './settings.js?v=0.2.2';
 import {EnemyTracker} from './tracker.js?v=3.0';
@@ -380,10 +380,32 @@ let scareView = null;
     "spatial": false,
     "expectedPath": "audio/amaan_gate.mp3",
     "files": [
-      "./audio/amaan_gate.mp3?v=0.2.3"
+      "./audio/amaan_gate.mp3?v=0.2.4"
     ],
-    "subtitle": "Darwaza band kar diya…",
-    "duration": 4.13
+    "subtitle": "Ye darwaza kisne band kiya?",
+    "duration": 2.77
+  },
+  "amaan_reply": {
+    "label": "Amaan intro reply",
+    "speaker": "Amaan",
+    "priority": 1.5,
+    "cooldown": 0,
+    "spatial": false,
+    "expectedPath": "audio/amaan_reply.mp3",
+    "files": ["./audio/amaan_reply.mp3?v=0.2.4"],
+    "subtitle": "Bas ek interview, phir garma garam chai.",
+    "duration": 3.61
+  },
+  "intro_shlok": {
+    "label": "Intro shlok",
+    "speaker": "Dostman",
+    "priority": 2,
+    "cooldown": 0,
+    "spatial": true,
+    "expectedPath": "audio/intro_shlok.mp3",
+    "files": ["./audio/intro_shlok.mp3?v=0.2.4"],
+    "subtitle": "",
+    "duration": 4.35
   }
 };
     const VOICE_GROUPS = {"patrol": ["patrol2", "patrol", "patrol3"], "chase": ["chase", "chase2"], "giveup": ["giveup"], "safe": ["safe", "giveup"], "search": ["search", "search2"], "pose": ["pose"], "caught": ["caught"], "amaan_gate": ["amaan_gate"]};

@@ -11,7 +11,7 @@ class AudioMock{constructor(){this.paused=true;this.volume=1;this.src='';}play()
 const gain=()=>({gain:{value:0, setTargetAtTime(v){this.value=v;},cancelScheduledValues(){}},connect(){},disconnect(){}});
 const source=()=>({loop:false,connect(){},start(){log.push(this);},stop(){this.stopped=true;},disconnect(){}});
 const ctx={state:'running',currentTime:0,destination:{},createBufferSource:source,createGain:gain,createAnalyser:()=>({fftSize:256,connect(){},getByteTimeDomainData(a){a.fill(128)}}),decodeAudioData:async b=>({byteLength:b.byteLength}),resume:async()=>{}};
-const audioPaths=new Set(['patrol1.mp3','giveup1.mp3','chase1.mp3','pose1.mp3','caught1.mp3','patrol2.mp3','patrol3.mp3','extra_white.mp3','safe1.mp3','search1.mp3','extra_sajjan.mp3','amaan_gate.mp3','mkr28_menu.mp3','mkr28_ambience.mp3','mkr29_chase.mp3','mkr28_step1.wav','mkr28_step2.wav','mkr28_step3.wav','mkr28_step4.wav']);
+const audioPaths=new Set(['patrol1.mp3','giveup1.mp3','chase1.mp3','pose1.mp3','caught1.mp3','patrol2.mp3','patrol3.mp3','extra_white.mp3','safe1.mp3','search1.mp3','extra_sajjan.mp3','amaan_gate.mp3','amaan_reply.mp3','intro_shlok.mp3','mkr28_menu.mp3','mkr28_ambience.mp3','mkr29_chase.mp3','mkr28_step1.wav','mkr28_step2.wav','mkr28_step3.wav','mkr28_step4.wav']);
 const subtitleLog=[];let tm=100000;const env={showSubtitle:(...a)=>subtitleLog.push(a),prefs:{muted:false,music:62,effects:100,voice:100},console, Audio:AudioMock, window:{}, setTimeout:()=>{}, performance:{now:()=>tm},fetch:async url=>({ok:audioPaths.has(url.split('/').pop().split('?')[0]),headers:{get:()=>'audio/mpeg'},arrayBuffer:async()=>new ArrayBuffer(1024)})};
 vm.createContext(env);
 vm.runInContext(s.slice(s.indexOf('    class SoundEngine'),s.indexOf('    // 3. CRISP'))+'\nthis.sound=sound;this.voiceEngine=voiceEngine;this.VOICE_CONFIG=VOICE_CONFIG;', env);
@@ -51,6 +51,14 @@ vm.runInContext(s.slice(s.indexOf('    class SoundEngine'),s.indexOf('    // 3. 
  assert.equal(ve.mouthAmount(tm,'Dostman'),0);
  ve.stop();tm+=9000;assert(ve.playLine('safe',5));assert.equal(ve.activeCategory,'safe');
  assert(ve.play('caught',0));assert.equal(ve.activeCategory,'caught');ve.stop();
- assert.equal(Object.keys(env.VOICE_CONFIG).length,12);
- console.log('PASS: 12 recorded voice lines auto-probe, context variants and speaker-aware subtitles, priority interrupts/ducking, music tracks react to state, mute/volume/fallback, all player UI references valid and dev options removed.');
+ assert.equal(Object.keys(env.VOICE_CONFIG).length,14);
+ assert.equal(env.VOICE_CONFIG.amaan_gate.subtitle,'Ye darwaza kisne band kiya?');
+ for(const [cat,speaker] of [['amaan_reply','Amaan'],['intro_shlok','Dostman']]){
+   ve.stop();tm+=15000;assert(ve.play(cat,0));assert.equal(ve.activeCategory,cat);
+   assert.equal(env.VOICE_CONFIG[cat].speaker,speaker);
+   const f=env.VOICE_CONFIG[cat].expectedPath;
+   assert(fs.statSync(path.join(__dirname,'..',f)).size>1000,cat+' audio missing');
+ }
+ ve.stop();assert(!snd.voiceActive);
+ console.log('PASS: 14 voice lines auto-probe, context variants and speaker-aware subtitles, priority interrupts/ducking, music tracks react to state, mute/volume/fallback, all player UI references valid and dev options removed.');
 })().catch(e=>{console.error(e);process.exitCode=1});

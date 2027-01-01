@@ -6,15 +6,15 @@ const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
 const mix=(a,b,t)=>a+(b-a)*t;
 const pi=Math.PI;
 
-export const INTRO_DURATION=25, OUTRO_DURATION=25;
+export const INTRO_DURATION=26.6, OUTRO_DURATION=25;
 const SHOTS={
  intro:[
   {from:0,to:4.4,key:'arrival',caption:'NORTH GATE · 11:47 PM',speaker:'',line:'',scene:'exterior'},
   {from:4.4,to:9,key:'approach',caption:'',speaker:'EDITOR · INCOMING CALL',line:'Amaan, that’s the North Gate. Get the exclusive report. Stay sharp.',scene:'exterior'},
-  {from:9,to:13.5,key:'reply',caption:'',speaker:'AMAAN',line:'Bas ek interview… phir garma garam chai. I’m going in.',scene:'exterior'},
+  {from:9,to:13.5,key:'reply',caption:'',speaker:'AMAAN',line:'Bas ek interview, phir garma garam chai.',scene:'exterior'},
   {from:13.5,to:18.8,key:'enter',caption:'',speaker:'',line:'',scene:'exterior'},
-  {from:18.8,to:21.1,key:'door',caption:'',speaker:'AMAAN',line:'Darwaza band kar diya…',scene:'exterior'},
-  {from:21.1,to:25,key:'corridor',caption:'MISSION 01 · CHAI PE CHARCHA',speaker:'',line:'The palace is listening.',scene:'interior'}
+  {from:18.8,to:21.8,key:'door',caption:'',speaker:'AMAAN',line:'Ye darwaza kisne band kiya?',scene:'exterior'},
+  {from:21.8,to:INTRO_DURATION,key:'corridor',caption:'MISSION 01 · CHAI PE CHARCHA',speaker:'',line:'The palace is listening.',scene:'interior'}
  ],
  outro:[
   {from:0,to:4.2,key:'escape',caption:'NORTH EXIT · FINAL REPORT SECURED',speaker:'AMAAN',line:'Bas, ab ghar!',scene:'interior'},
@@ -174,7 +174,7 @@ function sample(kind,shot,spawn,gate,aspect){
   moving(a,14.4,5.6,4.6);a.x=-.18;
   cam([1.65,1.85,a.z+3.9],[a.x,1.10,a.z-2],portrait?70:54);break;
  case 'reply':
-  a.z=5.6;a.x=-.18;a.yaw=pi-.40;a.anim= u<.25?'LookAround':'Speak';
+  a.z=5.6;a.x=-.18;a.yaw=pi-.40;a.anim= u<.05?'LookAround':'Speak';
   cam([mix(-2.65,-2.38,e),1.57,4.25],[a.x,1.22,a.z],portrait?65:43);break;
  case 'enter':
   moving(a,5.6,-2.6,5.3);a.x=-.18;
@@ -183,7 +183,7 @@ function sample(kind,shot,spawn,gate,aspect){
   a.z=-2.6;a.x=-.18;a.yaw=mix(pi,0,e);a.anim='LookAround';
   cam([-1.12,1.62,-3.95],[.30,1.60,.0],portrait?78:61);break;
  case 'corridor':
-  a.x=spawn.x;a.z=mix(spawn.z-2.5,spawn.z,u);a.yaw=0;a.anim='Walk';a.speed=.65;
+  a.x=spawn.x;a.z=mix(spawn.z-2.5,spawn.z,u);a.yaw=0;a.anim='Walk';a.speed=2.5/(shot.to-shot.from);
   cam([spawn.x+.48,1.95,a.z-2.10],[spawn.x,1.05,a.z+3],portrait?73:63);break;
  case 'escape':
   a.x=gate.x;a.z=mix(gate.z+4.1,gate.z-0.7,e);a.yaw=pi;a.anim='Run';a.speed=2.8;
@@ -264,9 +264,10 @@ export class CinematicDirector{
    this.refs.credits.classList.toggle('hidden',shot.key!=='credits');
    if(['approach','call','report'].includes(shot.key))this.sound.playWhatsAppPing();
    if(shot.key==='door')this.voiceEngine.play('amaan_gate',0);
+   if(shot.key==='corridor')this.voiceEngine.play('intro_shlok',10);
    if(shot.key==='wave')this.voiceEngine.play('patrol2',6);
    if(shot.key==='report')this.sound.playPickupChime();
-   if(shot.key==='reply'){this.sound.playClick?.();if(this.actor.animator?.find('Flash'))this.actor.animator.trigger('Flash');}
+   if(shot.key==='reply'){this.voiceEngine.play('amaan_reply',0);this.sound.playClick?.();if(this.actor.animator?.find('Flash'))this.actor.animator.trigger('Flash');}
   }
   this.placeActor(this.actor,params.a,dt,now,false);this.placeActor(this.enemy,params.m,dt,now,true);
   if(params.a.speed>0&&this.time-this.lastStep>(params.a.anim==='Run'?.28:.48)){
@@ -276,7 +277,7 @@ export class CinematicDirector{
   this.interiorLight.position.copy(this.camera.position);
   // Brief dissolves at the exterior/interior cut and final fade; no fast flashes.
   const fade=Math.max(1-smooth(this.time/.65),smooth((this.time-(end-.62))/.62),
-   this.kind==='intro'?Math.max(0,1-Math.abs(this.time-21.1)/.30):Math.max(0,1-Math.abs(this.time-4.2)/.30));
+   this.kind==='intro'?Math.max(0,1-Math.abs(this.time-21.8)/.30):Math.max(0,1-Math.abs(this.time-4.2)/.30));
   this.refs.fade.style.opacity=String(fade);this.refs.bar.style.width=(this.time/end*100).toFixed(2)+'%';
   this.renderer.render(stage,this.camera);
   if(this.time>=end)this.finish();

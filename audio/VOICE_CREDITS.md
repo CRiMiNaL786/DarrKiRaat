@@ -16,3 +16,6 @@ The new MP3s are derived entirely from the 12 user-supplied recordings (not the 
 
 ## V0.2.3 — Voice tone update
 All eleven existing Dostman clips have received an additional pitch/formant shift (0.87) and Amaan’s existing gate recording a separate shift (0.84), with unchanged playback timing, light EQ and peak limiting. Both retain the user-provided spoken words. Voice processing changes the sound but does not guarantee speaker anonymity. The interview reply remains a caption pending a replacement performance.
+
+## V0.2.4 — Cinematic dialogue
+A new original synthetic Hindi voice performs both Amaan lines: “Bas ek interview, phir garma garam chai” (amaan_reply.mp3) and “Ye darwaza kisne band kiya?” (amaan_gate.mp3, replacing the earlier user recording). The intro_shlok.mp3 is the opening 4.31 seconds of the existing user-provided, pitch-treated patrol1.mp3, faded at the phrase pause. Full patrol1.mp3 is unchanged.

@@ -68,3 +68,6 @@ The existing material/fog shader now applies a luminance-dependent display-space
 
 ## V0.2.3 — Voice tone update
 Eleven Dostman recordings now have a deeper pitch and formants, and Amaan’s gate dialogue has a separately adjusted voice. Playback durations and triggers are preserved. Existing music, missions, graphics, maps and characters remain unchanged. The interview reply remains a cinematic caption pending voice recording.
+
+## V0.2.4 — Intro voice correction
+Amaan's interview and gate lines are newly voiced with the same original fictional Hindi voice. His gate line is now “Ye darwaza kisne band kiya?” in both the cinematic and locked-gate interaction. The corridor shot plays a shortened excerpt of the existing Dostman shlok, timed to “The palace is listening.” The intro is 26.6 seconds (1.6 seconds longer to finish the audio), and the outro, missions, character models, other voice clips and music are unchanged. Skipping the intro stops the cue.
