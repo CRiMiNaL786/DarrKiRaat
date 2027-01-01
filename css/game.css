@@ -455,3 +455,46 @@ html,body {touch-action:auto}
  #stamina-wrap>div:last-child{padding:2px 8px}
  #stamina-wrap>div:last-child>div:last-child{margin-top:1px}
 }
+
+/* V0.2: keep the view clear; objective details return on room/mission change or tap. */
+#hud-chrome{display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:100%}
+#hud-topbar{display:flex;align-items:center;justify-content:space-between;width:100%;gap:5px}
+#rec-time{display:flex;align-items:center;gap:4px;color:#c6b7a6;font-size:9px;font-weight:700;white-space:nowrap;text-shadow:0 1px 3px #000;opacity:.24;transition:opacity .35s}
+#rec-time .rec-dot{width:6px;height:6px;background:#d34c42;border-radius:50%;flex:none}
+#hud-chrome:has(#hud-left.hud-expanded) #rec-time{opacity:.9}
+#hud-left{display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:min(52vw,270px);width:max-content}
+#hud-mission-card{border:1px solid #d8b27738;border-radius:7px;background:#0a0b0dec;padding:0 6px;max-width:100%;min-width:0}
+#hud-task{display:block;max-width:100%;text-align:left;pointer-events:auto;padding:6px 14px 6px 0;position:relative;color:#efd2a0;font:700 clamp(10px,2.7vw,12px)/1.25 'JetBrains Mono',monospace;min-height:29px}
+#hud-task::after{content:'›';position:absolute;right:1px;top:50%;transform:translateY(-50%);font-size:15px;color:#e4b773}
+.hud-expanded #hud-task::after{transform:translateY(-50%) rotate(90deg)}
+#hud-brief{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .32s,opacity .28s,visibility .28s;max-width:100%}
+#hud-brief-inner{overflow:hidden;min-height:0}
+.hud-expanded #hud-brief{grid-template-rows:1fr;opacity:1;visibility:visible}
+#hud-brief-inner #hud-chapter{font-size:9px;white-space:normal;margin-bottom:3px;color:#f2bd79}
+#hud-checklist{font-size:10px;line-height:1.3;white-space:normal;color:#d0c8ba}
+#hud-location{display:flex;flex-direction:column;align-items:flex-start;gap:3px;margin:5px 0;max-width:100%}
+#hud-room-name,#compass-pill{background:transparent;border:0;padding:0;color:#baae98;font-size:9px;line-height:1.3}
+#compass-pill{color:#efc57d;max-width:100%}
+#hud-signal{display:flex;align-items:center;gap:5px;max-height:0;opacity:0;overflow:hidden;padding:0 5px;transition:opacity .25s,max-height .25s,padding .25s;border-radius:5px;background:#08090be0}
+.hud-expanded #hud-signal,#hud-signal.hud-threat{max-height:24px;opacity:1;padding:4px 5px}
+#hud-signal #signal-bars{height:10px}
+#hud-signal #signal-status{font-size:9px}
+#hud-map-row{display:flex;align-items:flex-start;gap:4px}
+#minimap-wrap{width:clamp(59px,16vw,76px);padding:2px;background:#090a0bdc;border:1px solid #9c93835c;border-radius:7px;opacity:.86}
+#minimap{display:block;width:100%;height:auto;border-radius:4px}
+#btn-toggle-minimap{pointer-events:auto;background:#101014cd;border:1px solid #d5c2a23b;border-radius:5px;padding:4px 5px;min-height:24px;color:#c9bda6;font:700 8px/1.2 monospace;white-space:nowrap}
+#mission-progress{margin:0;padding:0 0 5px;max-width:100%}
+#mission-progress-text{font-size:9px;line-height:1.2;color:#ffe0a1}
+#phone-toast{top:calc(44px + env(safe-area-inset-top,0px));left:auto;right:max(8px,env(safe-area-inset-right,0px));transform:none;display:flex;align-items:center;gap:6px;max-width:min(43vw,240px);width:max-content;padding:6px 8px;border-radius:8px;border:1px solid #56b9a381;background:#0b1111f2;box-shadow:0 3px 12px #0007}
+#phone-toast.notice-in{animation:notice-brief 2.8s both}
+@keyframes notice-brief{0%{opacity:0;translate:0 -5px}8%,83%{opacity:1;translate:0 0}100%{opacity:0;translate:0 -3px}}
+#phone-toast .notice-icon{font-size:14px;flex:none}
+#phone-toast-sender{font-size:8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#79d6b8}
+#phone-toast-text{font-size:10px;line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stamina-meter{transition:opacity .32s}
+#stamina-meter.stamina-rested{opacity:0}
+@media (min-width:700px){#hud-left{max-width:265px}#phone-toast{top:49px;right:12px}#rec-time{font-size:11px}}
+@media (max-width:360px){#hud-task{font-size:9px}#hud-topbar{gap:3px}#rec-time{font-size:8px}}
+@media (prefers-reduced-motion:reduce){#hud-brief,#hud-signal,#rec-time,#stamina-meter{transition:none}#phone-toast.notice-in{animation:none}}
+
+#hud-left:not(.hud-expanded) #hud-brief{max-width:0}

@@ -27,6 +27,21 @@ region('    const palaceObstacles =','    // 9. SCULPTED')+
 `
 let recLedMesh=null,clockPendulum=null;const pressGearWheels=[];const camera=new THREE.PerspectiveCamera(72,1,.1,56);let cctvCamera,cctvIndex=0;const sound={playClick(){}};
 buildInstancedMansion();buildDetailedRooms();dressPalace();buildCupboards();buildRoomDoors();buildCCTV();sanitizeHideSpots();
+const atlas=buildImmersionLightMap(),data=atlas.image.data,sz=atlas.image.width;
+assert.equal(sz,256);assert.equal(data.byteLength,256*256*4);
+const lightAt=(x,z)=>data[(Math.floor((z+ROWS*TILE/2)/(ROWS*TILE)*sz)*sz+Math.floor((x+COLS*TILE/2)/(COLS*TILE)*sz))*4];
+let bright=0,dark=0,central=0;
+for(let r=1;r<ROWS-1;r++)for(let c=1;c<COLS-1;c++){
+ if(isWall(r,c)||getRoomByCell(r,c).id!=='central')continue;
+ const p=gridToWorld(r,c,{}),v=lightAt(p.x,p.z);central++;if(v>120)bright++;if(v<25)dark++;
+}
+assert(bright>20&&dark>central*.16,'gallery lacks contrast: '+bright+'/'+dark+'/'+central);
+assert.equal(palaceLights.length,2);
+const shader={uniforms:{},vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader};
+palacePBRMaterials[0].mat.onBeforeCompile(shader,{});
+assert(shader.vertexShader.includes('vPalaceBakeXZ')&&shader.fragmentShader.includes('reflectedLight.indirectDiffuse+='));
+assert.strictEqual(shader.uniforms.palaceBakedMap.value,atlas);
+console.log('PASS baked light atlas:',bright,'bright and',dark,'dark gallery tile centers out of',central,'; 2 live lamps');
 
 scene.updateMatrixWorld(true);
 // Check the exact rendered footprint, including counter overhang and press gears.

@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Darr Ki Raat — Raaz Mahal 0.1</title>
+  <title>Darr Ki Raat — Raaz Mahal 0.2</title>
 
   <style>
     /* Paint the loading state even while the CDN scripts are still downloading. */
@@ -28,14 +28,14 @@
     }
   </script>
 
-  <link rel="stylesheet" href="./css/game.css?v=0.1.8">
+  <link rel="stylesheet" href="./css/game.css?v=0.2">
 </head>
 <body>
 
   <!-- Startup begins visible before the module graph and external assets load. -->
   <main id="screen-loading" aria-label="Loading Darr Ki Raat">
     <div class="loading-art" aria-hidden="true"></div>
-    <header class="loading-top"><span><i></i> REC SYSTEM</span><span>V0.1.9 · RAAZ MAHAL</span></header>
+    <header class="loading-top"><span><i></i> REC SYSTEM</span><span>V0.2 · RAAZ MAHAL</span></header>
     <section class="loading-content">
       <div class="loading-kicker">RAAZ MAHAL</div>
       <h1>DARR KI<br><em>RAAT</em></h1>
@@ -97,7 +97,7 @@
     <div class="entry-art" aria-hidden="true"></div>
     <header class="entry-top">
       <span class="entry-rec"><i></i> NIGHT DESK</span>
-      <span>V0.1.9</span>
+      <span>V0.2</span>
     </header>
     <section class="entry-content">
       <div class="entry-chapter"><span></span> RAAZ MAHAL</div>
@@ -117,7 +117,7 @@
   <!-- 2. MAIN MENU SCREEN: live in-engine cinematic backdrop -->
   <main id="screen-menu" class="hidden">
     <div class="menu-filmgrain" aria-hidden="true"></div>
-    <header class="menu-top"><span class="menu-record"><i></i> REC <span>00:00</span></span><span class="menu-version">V0.1.9 · RAAZ MAHAL</span></header>
+    <header class="menu-top"><span class="menu-record"><i></i> REC <span>00:00</span></span><span class="menu-version">V0.2 · RAAZ MAHAL</span></header>
     <section class="menu-content">
       <div class="menu-heading">
         <div class="menu-chapter">RAAZ MAHAL</div>
@@ -178,58 +178,10 @@
 
   <!-- 3. IN-GAME CAMCORDER HUD -->
   <div id="hud" class="hidden fixed inset-0 z-20 pointer-events-none p-2 sm:p-3 flex flex-col justify-between">
-    <!-- Compact corner HUD -->
-    <div class="w-full flex flex-col gap-1.5">
-      <!-- ROW 1: Left Status + Right Utility Cluster -->
-      <div class="w-full flex items-start justify-between gap-1.5 flex-nowrap">
-        <!-- Top-Left Compact Panel -->
-        <div class="min-w-0 flex-1 max-w-[52vw] sm:max-w-xs flex flex-col gap-1">
-          <div class="bg-black/60 backdrop-blur-sm border border-white/10 rounded-xl px-2 py-1.5 space-y-0.5">
-            <div class="flex items-center gap-1.5 mono text-[10px] sm:text-xs font-bold text-white">
-              <span class="w-2 h-2 rounded-full bg-red-600 rec-dot shrink-0"></span>
-              <span class="text-red-400">REC</span>
-              <span id="hud-timer" class="text-zinc-200">00:00:00</span>
-            </div>
-            <div id="hud-chapter" class="campaign-chapter-tag">01/10 · CHAI PE CHARCHA</div>
-            <div id="hud-task" class="campaign-task">Collect 4 items</div>
-            <div id="hud-checklist" class="text-[9px] sm:text-[11px] text-zinc-200 font-semibold leading-tight truncate">
-              Chai patti · Doodh · Adrak · Tape
-            </div>
-            <div id="mission-progress" class="hidden"><div id="mission-progress-text"></div><div class="mission-progress-track"><div id="mission-progress-fill"></div></div></div>
-            <div class="flex items-center gap-1.5 pt-0.5 pointer-events-auto">
-              <div class="flex items-end gap-0.5 h-2.5">
-                <div id="signal-bars" class="flex items-end gap-0.5 h-2.5">
-                  <span class="w-1 h-1 bg-zinc-700 rounded-sm"></span>
-                  <span class="w-1 h-1.5 bg-zinc-700 rounded-sm"></span>
-                  <span class="w-1 h-2 bg-zinc-700 rounded-sm"></span>
-                  <span class="w-1 h-2.5 bg-zinc-700 rounded-sm"></span>
-                  <span class="w-1 h-3 bg-zinc-700 rounded-sm"></span>
-                </div>
-              </div>
-              <span id="signal-status" class="text-[9px] mono font-bold text-emerald-400">CLEAR</span>
-              <button id="btn-toggle-minimap" class="ml-auto bg-zinc-900/90 hover:bg-zinc-800 border border-white/15 rounded px-1.5 py-0.5 text-[8px] mono text-zinc-300">
-                MAP ON
-              </button>
-            </div>
-          </div>
-
-          <!-- Keep navigation in the upper-left status area, away from Amaan. -->
-          <div id="hud-location">
-            <span id="hud-room-name">CENTRAL CORRIDOR</span>
-            <div id="compass-pill">
-              <span id="compass-arrow">▲</span>
-              <span id="compass-label">CHAI PATTI · 12M</span>
-            </div>
-          </div>
-
-          <!-- Collapsible Compact RAAZ CAM Minimap -->
-          <div id="minimap-wrap" class="bg-black/75 border border-white/15 rounded-xl p-1 w-[84px] sm:w-[104px] shadow-lg">
-            <div class="flex justify-between text-[7px] mono text-zinc-400 px-0.5 mb-0.5">
-              <span>CAM</span><span class="text-emerald-400">S=SAFE</span>
-            </div>
-            <canvas id="minimap" width="115" height="115" class="w-full h-auto rounded-lg bg-zinc-950"></canvas>
-          </div>
-        </div>
+    <!-- Slim top bar and a tap-to-reveal mission panel. -->
+    <div id="hud-chrome">
+      <div id="hud-topbar">
+        <div id="rec-time" class="mono"><span class="rec-dot"></span><span>REC</span><span id="hud-timer">00:00:00</span></div>
 
         <!-- Top-Right Compact Utility Cluster -->
         <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 pointer-events-auto">
@@ -251,12 +203,37 @@
           </button>
         </div>
       </div>
-
+      <div id="hud-left" class="hud-expanded">
+        <div id="hud-mission-card">
+          <button id="hud-task" class="campaign-task" type="button" aria-expanded="true" aria-label="Show mission details">01 · Collect 0/4</button>
+          <div id="mission-progress" class="hidden"><div id="mission-progress-text"></div><div class="mission-progress-track"><div id="mission-progress-fill"></div></div></div>
+          <div id="hud-brief"><div id="hud-brief-inner">
+            <div id="hud-chapter" class="campaign-chapter-tag">01/10 · CHAI PE CHARCHA</div>
+            <div id="hud-checklist">Chai patti · Doodh · Adrak · Press Tape</div>
+            <div id="hud-location">
+              <span id="hud-room-name">CENTRAL CORRIDOR</span>
+              <div id="compass-pill"><span id="compass-arrow">▲</span><span id="compass-label">CHAI PATTI · 12M</span></div>
+            </div>
+          </div></div>
+        </div>
+        <div id="hud-signal" aria-live="off">
+          <div id="signal-bars" class="flex items-end gap-0.5 h-2.5">
+            <span class="w-1 h-1 bg-zinc-700 rounded-sm"></span><span class="w-1 h-1.5 bg-zinc-700 rounded-sm"></span><span class="w-1 h-2 bg-zinc-700 rounded-sm"></span><span class="w-1 h-2.5 bg-zinc-700 rounded-sm"></span><span class="w-1 h-3 bg-zinc-700 rounded-sm"></span>
+          </div>
+          <span id="signal-status" class="text-[9px] mono font-bold text-emerald-400">CLEAR</span>
+        </div>
+        <div id="hud-map-row">
+          <div id="minimap-wrap" title="Green: safe rooms · Yellow: objective">
+            <canvas id="minimap" width="115" height="115" aria-label="Mansion minimap"></canvas>
+          </div>
+          <button id="btn-toggle-minimap" type="button" aria-pressed="true" title="Toggle minimap">MAP ON</button>
+        </div>
+      </div>
     </div>
 
     <!-- WhatsApp Notification Banner -->
-    <button id="phone-toast" class="hidden pointer-events-auto fixed top-28 left-1/2 -translate-x-1/2 z-40 max-w-[90vw] sm:max-w-md w-max bg-zinc-950/95 border border-emerald-400/80 rounded-2xl px-3.5 py-2 flex items-center gap-2.5 shadow-[0_0_24px_rgba(16,185,129,0.4)] text-left active:scale-95">
-      <span class="text-base">💬</span>
+    <button id="phone-toast" class="hidden pointer-events-auto fixed z-40 text-left">
+      <span class="notice-icon" aria-hidden="true">💬</span>
       <div class="min-w-0">
         <div id="phone-toast-sender" class="text-[10px] mono font-extrabold text-emerald-400 uppercase">Chief News Editor</div>
         <div id="phone-toast-text" class="text-xs text-white font-semibold truncate max-w-[66vw] sm:max-w-xs">Amaan!</div>
@@ -291,7 +268,7 @@
       <div id="hud-hidden-badge" class="hidden px-2.5 py-0.5 rounded-full bg-sky-950/90 border border-sky-400/70 text-sky-300 mono text-[10px] font-bold">
         ● HIDDEN · TORCH OFF
       </div>
-      <div class="w-full bg-black/65 border border-white/15 rounded-xl px-2.5 py-1.5 space-y-1">
+      <div id="stamina-meter" class="w-full bg-black/65 border border-white/15 rounded-xl px-2.5 py-1.5 space-y-1">
         <div class="flex justify-between text-[9px] mono font-bold tracking-wider text-zinc-200">
           <span id="stamina-label">STAMINA</span>
           <span id="hud-stamina-pct">100%</span>
@@ -557,6 +534,6 @@
     <div class="cine-progress-track" aria-hidden="true"><div id="cine-progress"></div></div>
     <div id="cine-fade" aria-hidden="true"></div>
   </section>
-  <script type="module" src="./js/game.js?v=0.1.9-collision"></script>
+  <script type="module" src="./js/game.js?v=0.2-immersion"></script>
 </body>
 </html>

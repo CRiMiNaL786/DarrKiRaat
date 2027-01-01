@@ -1129,9 +1129,12 @@ let scareView = null;
         const toast = document.getElementById('phone-toast');
         document.getElementById('phone-toast-sender').textContent = sender;
         document.getElementById('phone-toast-text').textContent = text;
-        toast.dataset.chat=chatId;if(gameState==='playing'&&!cctvActive)toast.classList.remove('hidden');
+        toast.dataset.chat=chatId;
+        if(gameState==='playing'&&!cctvActive){
+          toast.classList.remove('hidden','notice-in');void toast.offsetWidth;toast.classList.add('notice-in');
+        }
         clearTimeout(phoneToastTimer);
-        phoneToastTimer = setTimeout(() => toast.classList.add('hidden'), 4000);
+        phoneToastTimer = setTimeout(() => toast.classList.add('hidden'), 2800);
       }
       if (gameState === 'phone') renderPhoneUI();
     }
@@ -1540,7 +1543,7 @@ let scareView = null;
       scene.add(hemiLight);
 
       // Narrow torch with gentler falloff to protect highlights at talking distance.
-      torchSpot = new THREE.SpotLight(0xfff1d0, 19, 36, 0.57, 0.72, 0.68);
+      torchSpot = new THREE.SpotLight(0xfff1d0, 19, 29.5, 0.50, 0.70, 1.02);
       torchSpot.position.set(0.06, -0.06, 0);
       torchSpot.target.position.set(0, -0.08, -1);
       camera.add(torchSpot);
@@ -1554,7 +1557,7 @@ let scareView = null;
       const phases=[
         [18,'Constructing the mansion',()=>buildInstancedMansion()],
         [32,'Preparing rooms and furnishings',()=>{buildDetailedRooms();dressPalace();}],
-        [44,'Installing doors and security cameras',()=>{buildCupboards();buildRoomDoors();buildCCTV();sanitizeHideSpots();partitionStaticScene(THREE,scene,[exitGate.door.parent,...missionItems.flatMap(t=>[t.mesh,t.support]),...roomDoors.flatMap(d=>d.leaves.map(l=>l.hinge)),recLedMesh,clockPendulum,...pressGearWheels]);}],
+        [44,'Installing doors and security cameras',()=>{buildCupboards();buildRoomDoors();buildCCTV();sanitizeHideSpots();buildImmersionLightMap();partitionStaticScene(THREE,scene,[exitGate.door.parent,...missionItems.flatMap(t=>[t.mesh,t.support]),...roomDoors.flatMap(d=>d.leaves.map(l=>l.hinge)),recLedMesh,clockPendulum,...pressGearWheels]);}],
         [55,'Preparing missions and character rigs',()=>{buildCampaignStations();buildEnemyNavigation();buildMitraman();amaanChar.init();palaceNPCs=new PalaceNPCs({scene,roomBounds:ROOM_BOUNDS,gridToWorld,collidesWall,hasLOS});}]
       ];
       const finalize=()=>{
@@ -1959,6 +1962,56 @@ let scareView = null;
         palaceObstacles.get(key).push(o);
       }
     }
+    // One shared 256x256 linear illumination atlas, built once using lamp
+    // positions and wall visibility. It is a diffuse approximation, not a
+    // full shadow baker. All graphics tiers sample the same tiny texture.
+    const palaceBakedEnabled={value:1};
+    let palaceBakedMap=null;
+    function buildImmersionLightMap(){
+      const size=256,span=COLS*TILE,half=span*.5,step=span/size;
+      const pixels=new Uint8Array(size*size*4);
+      for(let i=3;i<pixels.length;i+=4)pixels[i]=255;
+      for(const f of palaceFixtures){
+        const radius=f.room==='central'?6.7:7.8;
+        const lx=Math.max(0,Math.floor((f.x-radius+half)/step)),rx=Math.min(size-1,Math.ceil((f.x+radius+half)/step));
+        const lz=Math.max(0,Math.floor((f.z-radius+half)/step)),rz=Math.min(size-1,Math.ceil((f.z+radius+half)/step));
+        for(let j=lz;j<=rz;j++)for(let i=lx;i<=rx;i++){
+          const x=(i+.5)*step-half,z=(j+.5)*step-half,d2=(x-f.x)**2+(z-f.z)**2;
+          if(d2>=radius*radius||!hasLOS(x,z,f.x,f.z))continue;
+          const r=worldToGrid(x,z,{});
+          if(isWall(r.r,r.c))continue;
+          const v=Math.pow(1-d2/(radius*radius),2.6)*Math.min(1,f.power/15);
+          const k=(j*size+i)*4;
+          pixels[k]=Math.max(pixels[k],Math.round(255*v));
+        }
+      }
+      palaceBakedMap=new THREE.DataTexture(pixels,size,size,THREE.RGBAFormat,THREE.UnsignedByteType);
+      palaceBakedMap.magFilter=THREE.LinearFilter;palaceBakedMap.minFilter=THREE.LinearFilter;
+      palaceBakedMap.generateMipmaps=false;palaceBakedMap.needsUpdate=true;
+      const mapUniform={value:palaceBakedMap};
+      for(const {mat} of palacePBRMaterials){
+        const oldCompile=mat.onBeforeCompile;
+        mat.onBeforeCompile=function(shader,renderer){
+          oldCompile.call(this,shader,renderer);
+          shader.uniforms.palaceBakedMap=mapUniform;shader.uniforms.palaceBakedEnabled=palaceBakedEnabled;
+          shader.vertexShader=shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPalaceBakeXZ;')
+            .replace('#include <project_vertex>', `#include <project_vertex>
+            vec4 bakePosition=vec4(transformed,1.0);
+            #ifdef USE_INSTANCING
+             bakePosition=instanceMatrix*bakePosition;
+            #endif
+            vPalaceBakeXZ=(modelMatrix*bakePosition).xz;`);
+          shader.fragmentShader=shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPalaceBakeXZ;\nuniform sampler2D palaceBakedMap;\nuniform float palaceBakedEnabled;')
+            .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+             vec2 bakeUV=(vPalaceBakeXZ+vec2(${half.toFixed(1)}))/${span.toFixed(1)};
+             float bakedPool=texture2D(palaceBakedMap,bakeUV).r*palaceBakedEnabled;
+             reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(0.72,0.49,0.27)*bakedPool*(1.0-metalnessFactor);`);
+        };
+        mat.customProgramCacheKey=()=> 'dkr-baked-palace-v02';mat.needsUpdate=true;
+      }
+      return palaceBakedMap;
+    }
+
     let lastLightKey="",lastLightTime=-Infinity;
     function updatePalaceLights(now) {
       const dark=campaign.blackout&&['playing','phone','paused'].includes(gameState);
@@ -1966,7 +2019,9 @@ let scareView = null;
       if(lightKey===lastLightKey&&now-lastLightTime<100)return;
       lastLightKey=lightKey;lastLightTime=now;
       const ambientDim=gameState==='playing'&&player.elapsedTime<ambientDimUntil&&!player.inSafeRoom ? .78 : 1;
-      hemiLight.intensity=dark?.035:(gameState==='playing'&&!cctvActive?.19:.72)*ambientDim;
+      const immersive=gameState==='playing'&&!cctvActive;
+      hemiLight.intensity=dark?.032:(immersive?(player.inSafeRoom?.23:.13):.72)*ambientDim;
+      palaceBakedEnabled.value=dark?0:immersive?ambientDim:.45;
       if(dark){palaceLights.forEach(l=>l.intensity=0);return;}
       // Reuse a pair of lights to avoid a room-by-room point-light shader cost.
       const px=cctvActive?cctvCamera.position.x:gameState==='playing'?player.x:camera.position.x,pz=cctvActive?cctvCamera.position.z:gameState==='playing'?player.z:camera.position.z;
@@ -1981,7 +2036,7 @@ let scareView = null;
         const l=palaceLights[i];if(!l)return;
         if(!f){l.intensity=0;return;}
         l.position.set(f.x,f.y,f.z);l.color.setHex(f.color);
-        l.intensity=f.power*(gameState==='playing'&&!cctvActive?.36:1.3)*ambientDim*(i?.65:1)*(f.flicker?(0.94+Math.sin(now*.013+f.x)*.06):1);
+        l.intensity=f.power*(immersive?.87:1.3)*ambientDim*(i?.80:1)*(f.flicker?(0.89+Math.sin(now*.013+f.x)*.11):1);
       });
     }
     function dressPalace() {
@@ -2169,9 +2224,18 @@ let scareView = null;
         piece('cyl',q.x,4.09,q.z,1.03,.09,1.03,C.cream);
         piece('box',q.x,4.03,q.z,.72,.14,.72,C.brass,'metal');
         piece('cyl',q.x,3.83,q.z,.06,.51,.06,C.brass,'metal');
-        piece('cyl',q.x,3.55,q.z,.82,.24,.82,C.brass,'metal');
-        piece('cyl',q.x,3.4,q.z,.64,.095,.64,color,'glow');
-        palaceFixtures.push({x:q.x,y:3.26,z:q.z,color,power:groupId==='canteen'?11:16,room:groupId,flicker:groupId==='generator'||groupId==='security'});
+        if(groupId==='central'){
+          // Small antique suspended brass cage, warm frosted glass inside.
+          piece('cyl',q.x,3.64,q.z,.63,.12,.63,C.brass,'metal');
+          piece('cyl',q.x,3.42,q.z,.43,.37,.43,0xffd7a0,'glow');
+          for(const dx of [-.235,.235])for(const dz of [-.235,.235])piece('box',q.x+dx,3.43,q.z+dz,.045,.43,.045,C.trim);
+          piece('cyl',q.x,3.21,q.z,.64,.12,.64,C.brass,'metal');
+          piece('cyl',q.x,3.11,q.z,.16,.12,.16,C.brass,'metal');
+        }else{
+          piece('cyl',q.x,3.55,q.z,.82,.24,.82,C.brass,'metal');
+          piece('cyl',q.x,3.4,q.z,.64,.095,.64,color,'glow');
+        }
+        palaceFixtures.push({x:q.x,y:3.16,z:q.z,color,power:groupId==='canteen'?11:18,room:groupId,flicker:groupId==='generator'||groupId==='security'||(groupId==='central'&&Math.round(r+c)%5===0)});
       }
       // Architectural moulding and wayfinding. Door cells stay clear.
       for(const [id,r1,c1,r2,c2] of ROOM_BOUNDS){
@@ -2570,6 +2634,26 @@ let scareView = null;
       // a black uninterrupted ceiling. Existing two-light pooling is retained.
       for(const r of [7,32])for(const c of [10,15,20,25,30])ceilingLamp(r+.5,c,0xe8dbc5);
       for(const r of [11,16,21,26,30])for(const c of [7.5,32.5])ceilingLamp(r,c,0xe8dbc5);
+      // Timber joists follow each corridor tile seam, joined by thin side rails.
+      // Shallow beams stay above the CCTV lens and all character movement.
+      for(let r=1;r<ROWS-1;r++)for(let c=1;c<COLS-1;c++){
+        if(isWall(r,c)||getRoomByCell(r,c).id!=='central')continue;
+        const q=p(r,c),horizontal=!isWall(r,c-1)&&!isWall(r,c+1)&&(isWall(r-1,c)||isWall(r+1,c));
+        if((horizontal?c:r)%2!==0)continue;
+        if(horizontal){
+          piece('box',q.x-1.86,4.065,q.z,.27,.25,4,0x765335,'timber');
+          piece('box',q.x-1.86,3.927,q.z,.31,.04,4,0x98714a,'timber');
+        }else{
+          piece('box',q.x,4.065,q.z-1.86,4,.25,.27,0x765335,'timber');
+          piece('box',q.x,3.927,q.z-1.86,4,.04,.31,0x98714a,'timber');
+        }
+      }
+      for(const r of [2,5,12,18,25,30,36]){
+        if(isWall(r,20)||getRoomByCell(r,20).id!=='central')continue;
+        const q=p(r,20);
+        if(CCTV_FEEDS.some(([,cr,cc])=>Math.hypot(cr-r,cc-20)<.8))continue;
+        if(!palaceFixtures.some(f=>Math.hypot(f.x-q.x,f.z-q.z)<7))ceilingLamp(r,20,0xffcf8a);
+      }
       // Geometry detail pass: decorative shallow relief and ceiling coffers.
       // No new walkable obstacles, lights, materials or per-frame work. Keep the
       // new geometry on the wall surface or above standing/camera height.
@@ -2622,7 +2706,7 @@ let scareView = null;
         parts.forEach((v,i)=>{dummy.position.set(v.x,v.y,v.z);dummy.rotation.set(v.rx,v.yaw,v.rz);dummy.scale.set(v.w,v.h,v.d);dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);inst.setColorAt(i,col.setHex(v.color));});
         inst.instanceMatrix.needsUpdate=true;inst.instanceColor.needsUpdate=true;inst.computeBoundingSphere();scene.add(inst);
       }
-      palaceLights=[0,1].map(()=>{const l=new THREE.PointLight(C.warm,0,18,1.7);scene.add(l);return l;});
+      palaceLights=[0,1].map(()=>{const l=new THREE.PointLight(C.warm,0,9,1.8);scene.add(l);return l;});
     }
 
     // Room doors: true hinged geometry with matching planar collision and sight tests.
@@ -2833,10 +2917,11 @@ let scareView = null;
       const wallMat=makePalacePBR('wall',{map:makeHorrorWallTex()});
       const mats={
         carpet:makePalacePBR('carpet',{map:makeFloorTex('carpet')}),
-        ceil:makePalacePBR('ceiling',{color:0x1c1a20})
+        ceil:makePalacePBR('ceiling',{color:0x776b5e}),
+        timberCeil:makePalacePBR('wood',{map:palaceFloorTexture('library'),color:0xd6c3a9})
       };
 
-      const buckets = { wall: [], carpet: [], ceil: [], floors: Object.fromEntries(Object.keys(palaceTheme).map(k=>[k,[]])) };
+      const buckets = { wall: [], carpet: [], ceil: [], timberCeil:[], floors: Object.fromEntries(Object.keys(palaceTheme).map(k=>[k,[]])) };
 
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
@@ -2849,7 +2934,7 @@ let scareView = null;
           } else {
             const room = getRoomByCell(r, c);
             buckets.floors[room.id].push([x,z]);
-            if(room.id!=='courtyard') buckets.ceil.push([x,z]);
+            if(room.id==='central')buckets.timberCeil.push([x,z]);else if(room.id!=='courtyard')buckets.ceil.push([x,z]);
             if(ch==='2'||ch==='P'||ch==='M'||ch==='E'||(room.id==='print'&&c===25)) buckets.carpet.push([x,z]);
             if (ch === 'P') { player.spawnX = x; player.spawnZ = z; }
             else if (ch === 'E') createExitGate(x, z);
@@ -2878,6 +2963,7 @@ let scareView = null;
       }
       addInst(new THREE.PlaneGeometry(TILE * 0.72, TILE), mats.carpet, buckets.carpet, 0.015, -Math.PI * 0.5);
       addInst(fGeo,mats.ceil,buckets.ceil,WALL_H,Math.PI*.5);
+      addInst(fGeo,mats.timberCeil,buckets.timberCeil,WALL_H,Math.PI*.5);
 
     }
 
@@ -3566,14 +3652,42 @@ let scareView = null;
       }
       if(campaign.blackout&&cctvActive)closeCCTV(false);
     }
+    // Four-second contextual reveal. The one-line objective and critical progress
+    // remain visible, and tapping the mission line always restores navigation.
+    let hudBriefUntil=-Infinity,hudBriefRoom='';
+    function revealHudBrief(now=performance.now()){
+      hudBriefUntil=now+4200;
+      const panel=document.getElementById('hud-left');
+      panel.classList.add('hud-expanded');document.getElementById('hud-task').setAttribute('aria-expanded','true');
+    }
+    function updateImmersionHUD(now){
+      if(hudBriefRoom!==player.currentRoomId){hudBriefRoom=player.currentRoomId;revealHudBrief(now);}
+      const expanded=now<hudBriefUntil,panel=document.getElementById('hud-left');
+      if(panel.classList.contains('hud-expanded')!==expanded){
+        panel.classList.toggle('hud-expanded',expanded);
+        document.getElementById('hud-task').setAttribute('aria-expanded',String(expanded));
+      }
+      const threat=player.inSafeRoom||enemy.state==='chase'||enemy.state==='investigate'||elSignalStatus.textContent==='NEAR';
+      document.getElementById('hud-signal').classList.toggle('hud-threat',threat);
+      document.getElementById('stamina-meter').classList.toggle('stamina-rested',player.stamina>=99.8&&!player.sprinting&&!player.exhausted);
+    }
+    function hudMissionLine(task,index,n,total){
+      const prefix=String(index+1).padStart(2,'0')+' · ';
+      if(!task)return prefix+(campaign.complete?'Complete':'Failed');
+      if(['original','collect','photo'].includes(task.kind))return prefix+(task.kind==='photo'?'Photo ':'Collect ')+n+'/'+total;
+      const short={stove:'Brew chai',annex_upload:'Upload evidence',generator_panel:'Restore power',lounge_case:'Unlock case',press_recorder:'Set recorder',radio_panel:'Repair radio',lounge_charge:'Charge phone'};
+      return prefix+(task.kind==='hold'?(short[task.ids[0]]||task.verb):({observe:'CCTV sighting',snap:'SNAP Dostman',record:'Record interview',call:'Call Mummy',escape:'Escape north gate'})[task.kind]||task.text);
+    }
     function updateMissionUI(){
       const task=campaign.task,chapter=campaign.chapter;
       document.getElementById('hud-chapter').textContent=String(campaign.index+1).padStart(2,'0')+'/10 · '+chapter.title.toUpperCase();
-      if(!task){elChecklist.textContent=campaign.complete?'MISSION COMPLETE':'MISSION FAILED';document.getElementById('hud-task').textContent='';return;}
+      if(!task){elChecklist.textContent=campaign.complete?'MISSION COMPLETE':'MISSION FAILED';document.getElementById('hud-task').textContent=hudMissionLine(null,campaign.index,0,0);revealHudBrief();return;}
       const total=task.ids.length,n=total-campaign.pending.length;
       const names=activeCampaignTargets().map(t=>t.label);
       elChecklist.textContent=task.kind==='original'||task.kind==='collect'||task.kind==='photo'?n+'/'+total+' · '+names.join(' · '):task.text;
-      document.getElementById('hud-task').textContent=task.text;
+      document.getElementById('hud-task').textContent=hudMissionLine(task,campaign.index,n,total);
+      document.getElementById('hud-task').title=task.text+' · Tap for navigation';
+      document.getElementById('hud-task').setAttribute('aria-label',task.text+(total?' · '+n+'/'+total:'')+' · Show mission details');revealHudBrief();
       document.getElementById('pause-mission-title').textContent=(campaign.index+1)+'/10 · '+chapter.title;
       document.getElementById('pause-mission-task').textContent=task.text+(names.length?' — '+names.join(', '):'');
     }
@@ -3738,7 +3852,7 @@ let scareView = null;
 
     function updateTorchUI() {
       const pct = Math.round(player.battery);
-      elTorchSub.textContent = player.flashlightOn ? `ON · ${pct}%` : `OFF · ${pct}%`;
+      elTorchSub.textContent = player.flashlightOn ? `ON · ${pct}%` : pct<100?`OFF · ${pct}%`:'OFF';
       elTouchTorch.className = player.flashlightOn
         ? 'ergo-btn torch-on py-2.5 px-1.5 flex-col gap-0.5 text-[10px]'
         : 'ergo-btn py-2.5 px-1.5 flex-col gap-0.5 text-[10px] opacity-75';
@@ -3749,7 +3863,7 @@ let scareView = null;
       if(state!=='playing'&&gameState==='playing')clearMovement();
       if(state!=='playing'&&campaign.action)cancelTimedTask(false);
       if(state!=='phone'){clearTimeout(callTimer);callTimer=null;}
-      gameState = state;palaceNPCs?.setActive(['playing','paused','phone'].includes(state));adaptive.reset();if(state==='menu'){voiceEngine.stop();refreshCampaignMenu();}if(state!=='menu'&&state!=='paused'&&editLayout)closeLayout(false);
+      gameState = state;if(state==='playing')revealHudBrief();palaceNPCs?.setActive(['playing','paused','phone'].includes(state));adaptive.reset();if(state==='menu'){voiceEngine.stop();refreshCampaignMenu();}if(state!=='menu'&&state!=='paused'&&editLayout)closeLayout(false);
       sound.setMode(state==='chapter'?'paused':state==='cinematic'?(cinematic?.kind==='outro'?'victory':'playing'):state);
       document.getElementById('screen-chapter').classList.toggle('hidden',state!=='chapter');
       elDisclaimer.classList.toggle('hidden', state !== 'disclaimer');
@@ -4498,7 +4612,7 @@ let scareView = null;
         player.elapsedTime += dt;sessionTime+=dt;
         if(player.elapsedTime>=nextAmbientEvent){nextAmbientEvent=player.elapsedTime+30+Math.random()*32;
           if(!player.inSafeRoom&&!campaign.blackout&&!player.isHidden&&enemy.state==='patrol'&&!cctvActive){
-            if(Math.random()<.5)ambientDimUntil=player.elapsedTime+1.4;else sound.tone(93,'triangle',.55,.038,60);
+            if(Math.random()<.5)ambientDimUntil=player.elapsedTime+1.4;else if(Math.random()<.5)sound.tone(93,'triangle',.55,.038,60);else sound.playCreak();
           }
         }
         tickPhone();
@@ -4511,7 +4625,7 @@ let scareView = null;
         palaceNPCs?.update(dt,player,enemy,cctvActive?cctvCamera.position:camera.position);
         if(minimapEnabled())drawMinimap(now);
         if(now-lastHudUpdate>=80||stateChanged){
-        lastHudUpdate=now;updateCompass();
+        lastHudUpdate=now;updateCompass();updateImmersionHUD(now);
 
         const pct = Math.round(player.stamina);
         elStaminaBar.style.width = pct + '%';
@@ -4755,6 +4869,7 @@ let scareView = null;
       panelSet.classList.remove('hidden'); panelMap.classList.add('hidden');
     });
 
+    document.getElementById('hud-task').addEventListener('click',()=>revealHudBrief());
     document.getElementById('btn-hud-msg').addEventListener('click', () => setScreen('phone'));
     document.getElementById('phone-toast').addEventListener('click', () => {const id=document.getElementById('phone-toast').dataset.chat;if(id&&phoneState.chats[id])phoneState.activeChat=id;setScreen('phone');});
     if(window.visualViewport){const adaptPhone=()=>document.documentElement.style.setProperty('--phone-h',window.visualViewport.height+'px');window.visualViewport.addEventListener('resize',adaptPhone);adaptPhone();}
