@@ -58,3 +58,6 @@ Central corridors use textured timber ceiling panels, shallow instanced joists a
 
 Rollback reference: V0.1.9 commit `c5575b4a466c4bb642407362490416bfdecce197`. Revert V0.2 rather than rewriting branch history if the previous presentation is preferred.
 Verification: `node tests/immersion-hud.cjs`, `node tests/performance-scene.cjs` and the existing test suite. Mobile-size WebGL browser QA checks the collapsed/reopened HUD, minimap toggle, message timeout and blackout. Actual Android performance remains device-dependent.
+
+## V0.2.1 — Sharp High graphics
+High previously adapted down to just 0.70 drawing-buffer pixels per CSS pixel on touch devices, causing pronounced upscaling and staircase edges on high-density Android screens. Mobile High now ranges from 1.40–1.85× (clamped to native DPR), Medium from 0.85–1.25×, and Auto/Low keep their previous performance-first range. The renderer requests MSAA edge smoothing, and High uses up to 4× anisotropic color-texture filtering where supported. Medium uses up to 2×. Camcorder scanlines are much fainter on High. The actual 3D drawing-buffer resolution and scale are visible in settings. No map, lighting, HUD behavior or mission logic changes. Sharper High costs additional GPU work; Auto remains the recommended choice if frame rate is more important.

@@ -498,3 +498,9 @@ html,body {touch-action:auto}
 @media (prefers-reduced-motion:reduce){#hud-brief,#hud-signal,#rec-time,#stamina-meter{transition:none}#phone-toast.notice-in{animation:none}}
 
 #hud-left:not(.hud-expanded) #hud-brief{max-width:0}
+
+/* High clarity: retain the camcorder vibe without covering fine geometry. */
+body[data-graphics-tier="high"] .scanlines{opacity:.045}
+body[data-graphics-tier="medium"] .scanlines{opacity:.12}
+.render-resolution{display:flex;justify-content:space-between;gap:6px;color:#aba39a;font:600 9px/1.3 'JetBrains Mono',monospace}
+.render-resolution output{color:#efc27d;text-align:right;white-space:nowrap}

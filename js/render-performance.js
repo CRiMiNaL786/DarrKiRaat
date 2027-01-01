@@ -2,7 +2,14 @@
 export const effectiveTier=(choice,touch)=>choice==='auto'?(touch?'low':'medium'):choice;
 export class AdaptiveResolution {
  constructor(choice,touch,dpr){this.touch=touch;this.dpr=dpr;this.select(choice);}
- select(choice){this.choice=choice;this.tier=effectiveTier(choice,this.touch);this.max=Math.min(this.dpr,this.tier==='low'?.85:this.tier==='medium'?(this.touch?1.05:1.5):(this.touch?1.25:2));this.ratio=this.max;this.min=Math.min(this.max,this.touch?(choice==='high'?.7:.5):.7);this.reset();}
+ select(choice){
+  this.choice=choice;this.tier=effectiveTier(choice,this.touch);
+  // Ratios are relative to CSS pixels, not the phone's physical pixels.
+  // Keep High meaningfully sharp even after sustained GPU pressure.
+  const ceiling=this.tier==='low'?.85:this.tier==='medium'?(this.touch?1.25:1.5):(this.touch?1.85:2);
+  const floor=this.touch?(this.tier==='high'?1.4:this.tier==='medium'?.85:.5):.7;
+  this.max=Math.min(this.dpr,ceiling);this.min=Math.min(this.max,floor);this.ratio=this.max;this.reset();
+ }
  reset(){this.elapsed=0;this.frames=0;this.fast=0;}
  sample(dt){
   if((this.choice!=='auto'&&!this.touch)||dt<=0||dt>1){this.reset();return false;}
@@ -16,6 +23,22 @@ export class AdaptiveResolution {
   if(Math.abs(next-this.ratio)<.001)return false;
   this.ratio=next;return true;
  }
+}
+// Improve texture readability at shallow viewing angles (carpets, signs,
+// ceiling planks) without replacing textures or increasing texture memory.
+export function applyTextureClarity(root,tier,hardwareLimit=1){
+ const level=Math.max(1,Math.min(hardwareLimit||1,tier==='high'?4:tier==='medium'?2:1));
+ const seen=new Set();
+ root?.traverse(o=>{
+  for(const m of Array.isArray(o.material)?o.material:[o.material]){
+   const tex=m?.map;if(!tex?.isTexture||seen.has(tex))continue;
+   seen.add(tex);
+   // Anisotropy needs mipmaps; leave flat/no-mip UI decals and data maps alone.
+   if(!tex.generateMipmaps&&!tex.mipmaps?.length)continue;
+   if(tex.anisotropy!==level){tex.anisotropy=level;tex.needsUpdate=true;}
+  }
+ });
+ return level;
 }
 // Per-sector bounds allow Three's frustum to discard offscreen geometry rather
 // than drawing every instance of a wall/floor across the entire mansion.

@@ -6,7 +6,7 @@ import {EnemyTracker} from './tracker.js?v=3.0';
 import {acousticDistance,stepRadius} from './stealth.js?v=2.9';
 import {contactReply} from './phone-dialogue.js?v=0.1.1';
 import { CharacterAnimator, fitModel, ScareView } from './characters.js?v=0.1.6';
-import {AdaptiveResolution,partitionStaticScene} from './render-performance.js?v=0.1.8';
+import {AdaptiveResolution,partitionStaticScene,applyTextureClarity} from './render-performance.js?v=0.2.1';
 import {CharacterDetail} from './character-detail.js?v=0.1.8';
 import {PalaceFog} from './palace-fog.js?v=0.1.8';
 import {PalaceNPCs} from './palace-npcs.js?v=0.1.9';
@@ -39,10 +39,27 @@ let scareView = null;
     let graphicsTier=adaptive.tier;
     const palaceFog=new PalaceFog(isTouchCapable);
     let palaceNPCs=null;
+    function resizeRenderBuffer(){
+      if(!renderer)return;
+      const w=window.innerWidth,h=window.innerHeight;
+      if(!w||!h)return;
+      // setPixelRatio already resizes to the last logical dimensions. Avoid
+      // reallocating the drawing buffer again when only the render scale changes.
+      if(renderer.getPixelRatio()!==adaptive.ratio)renderer.setPixelRatio(adaptive.ratio);
+      const logical=renderer.getSize(new THREE.Vector2());
+      if(logical.x!==w||logical.y!==h)renderer.setSize(w,h,false);
+      const label=renderer.domElement.width+' × '+renderer.domElement.height+' · '+adaptive.ratio.toFixed(2)+'×';
+      for(const id of ['menu-render-resolution','pause-render-resolution']){
+        const el=document.getElementById(id);if(el)el.textContent=label;
+      }
+    }
+    function filterGameTextures(root=scene){
+      if(renderer&&root)applyTextureClarity(root,graphicsTier,renderer.capabilities.getMaxAnisotropy());
+    }
     function applyRenderQuality(){
       graphicsTier=adaptive.tier;
-      if(renderer){renderer.setPixelRatio(adaptive.ratio);renderer.setSize(window.innerWidth,window.innerHeight);}
-      applyPalacePBRQuality(graphicsTier);palaceFog.setTier(graphicsTier);
+      document.body.dataset.graphicsTier=graphicsTier;resizeRenderBuffer();
+      applyPalacePBRQuality(graphicsTier);palaceFog.setTier(graphicsTier);filterGameTextures();
       if(camera){camera.far=graphicsTier==='low'?44:isTouchCapable?46:56;camera.updateProjectionMatrix();}
       if(scene?.fog)scene.fog.density=graphicsTier==='low'?.055:.048;
     }
@@ -1530,12 +1547,11 @@ let scareView = null;
       camera.rotation.set(0, 0, 0, 'YXZ');
       scene.add(camera);
 
-      renderer = new THREE.WebGLRenderer({ antialias: !isTouchCapable, powerPreference: 'high-performance' });
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.shadowMap.enabled = false;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = prefs.brightness/100;
-      renderer.setPixelRatio(adaptive.ratio);
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.dataset.graphicsTier=graphicsTier;resizeRenderBuffer();
       elContainer.appendChild(renderer.domElement);
 
       // 1) Base HemisphereLight for dim silhouette navigation even with torch OFF
@@ -1565,7 +1581,7 @@ let scareView = null;
         window.addEventListener('resize', () => {
           camera.aspect = window.innerWidth / window.innerHeight;
           camera.updateProjectionMatrix();
-          renderer.setSize(window.innerWidth, window.innerHeight);applyControlLayout();
+          resizeRenderBuffer();applyControlLayout();
         });
       };
       // The synchronous route is reserved for no-renderer geometry/unit tests.
@@ -1576,8 +1592,8 @@ let scareView = null;
         }
         finalize();
         const models=await initGLTFLoaders(report);
-        palaceFog.register(scene);palaceFog.setTier(graphicsTier);
-        if(gltfLoader)void palaceNPCs.load(gltfLoader,model=>palaceFog.register(model));
+        palaceFog.register(scene);palaceFog.setTier(graphicsTier);filterGameTextures();
+        if(gltfLoader)void palaceNPCs.load(gltfLoader,model=>{palaceFog.register(model);filterGameTextures(model);});
         report(99,'Finalizing scenes');await loadingFrame();
         return models;
       })();
@@ -4595,7 +4611,7 @@ let scareView = null;
       }
       if(gameState==='loading')return;
       if(gameState==='playing'&&adaptive.sample(rawDt)){
-        renderer.setPixelRatio(adaptive.ratio);renderer.setSize(window.innerWidth,window.innerHeight);
+        resizeRenderBuffer();
       }
       // Static menus and overlays do not require a 60/120 Hz GPU workload.
       const stateChanged=renderedState!==gameState;const interval=gameState==='menu'?1000/30:['paused','phone','chapter','gameover','victory'].includes(gameState)?1000/12:0;
