@@ -1,7 +1,8 @@
 # Darr Ki Raat — Raaz Mahal
 
 **An independent 3D Indian horror-comedy stealth game by Amaan (CRiMiNaL786).**  
-**Current web build: V0.2.4**
+**Current web build: V0.2.4 — Amaan V5 Reporter Update**  
+**Latest packaged Android build: V0.2.5** (check Releases for availability)
 
 > “Bas ek interview, phir garma garam chai.” ☕
 
@@ -18,7 +19,8 @@ One late-night assignment. Ten missions. A mansion that refuses to let you leave
 - **10 connected story missions** — collect evidence, brew chai, investigate, restore power, and find a way out.
 - **Stealth and pursuit** — Dostman reacts to sight and sound; use cupboards, tables, and safe rooms.
 - **Live CCTV surveillance** — check camera feeds to locate Dostman.
-- **Interactive equipment** — rechargeable camera flashes, a battery-powered torch, stamina, and an in-game phone.
+- **Interactive equipment** — a neck-carried camera with an animated lift and shutter, a handheld battery-powered torch, stamina, and an in-game phone.
+- **Natural character motion** — refined Amaan walking, sprinting, foot placement and movement transitions on the original character model.
 - **Three difficulty modes** — Easy, Hard, and Nightmare.
 - **First- and third-person views**, customizable touch controls, minimap toggle, and adjustable graphics and audio.
 - **Cinematic introduction and ending**, original game soundtrack, and Hindi/Hinglish dialogue.
@@ -28,9 +30,9 @@ One late-night assignment. Ten missions. A mansion that refuses to let you leave
 | Platform | Link |
 |---|---|
 | PC / mobile web | [Play in your browser](https://criminal786.github.io/DarrKiRaat/) |
-| Android | [Check GitHub Releases for the APK](https://github.com/CRiMiNaL786/DarrKiRaat/releases) |
+| Android | [Get the latest published APK from GitHub Releases](https://github.com/CRiMiNaL786/DarrKiRaat/releases) |
 
-For mobile, try **Auto** graphics first and adjust according to your device. Android builds are distributed as APKs when published in Releases. If a previous installation uses a different signing key, Android may require uninstalling it first; this deletes its local save data.
+For mobile, try **Auto** graphics first and adjust according to your device. Android builds are distributed as APKs when published in Releases. The V0.2.5 Android package includes the latest Amaan V5 gameplay update and bundled offline game assets. It uses the same signing certificate as V0.2.4, so compatible existing installations can be updated in place. If a previous installation uses a different signing key, Android may require uninstalling it first; this deletes its local save data.
 
 ## Controls
 
@@ -47,7 +49,16 @@ For mobile, try **Auto** graphics first and adjust according to your device. And
 
 Touchscreen players can use the on-screen joystick and action buttons. Customize the control layout in Settings.
 
-## Latest update — V0.2.4: The Arrival
+## Latest update — Amaan V5: Realistic Character Motion (Android V0.2.5)
+
+- Refined walking, sprinting, recovery walking and idle transitions, with improved foot placement and knee bending.
+- Camera hangs from a neck strap during normal movement; Amaan lifts it to take pictures and returns it to the strap afterward.
+- Handheld torch and more natural hand and arm poses.
+- Third-person SNAP timing synchronized with the camera animation, while the original first-person control is retained.
+- Existing character model, clothing rig, ten missions, mansion, voices and music preserved.
+- APK package integrity, signing certificate and motion/SNAP regression tests verified. A physical Android playtest is still recommended; performance varies by device.
+
+## Previous update — V0.2.4: The Arrival
 
 - New fictional Hindi voice for Amaan's opening interview and gate dialogue.
 - Gate dialogue: “Ye darwaza kisne band kiya?”
@@ -74,7 +85,7 @@ Darr Ki Raat is an independent fictional horror-comedy project. It is not affili
 ## Development history
 
 <details>
-<summary>Technical changelog — V0.1.5 to V0.2.4</summary>
+<summary>Technical changelog — V0.1.5 to Amaan V5 / Android V0.2.5</summary>
 
 ## V0.1.5 — secondary garment rig
 The original shipped GLBs retain their 20-joint body/face rigs and animation clips. `js/cloth-rig.js` adds six runtime garment joints to Amaan and eight to Dostman, with tapered skin weights, damped spring motion, acceleration/turn response, and bounded offsets. It animates loose kurta fabric, shirt/waistcoat sides, sleeves and trousers without replacing the characters, materials, voice assets or motion clips. The same rig runs in gameplay, the character lab, and cinematics. This is mobile-oriented secondary motion, not a full collision-based textile solver.
@@ -125,5 +136,10 @@ Eleven Dostman recordings now have a deeper pitch and formants, and Amaan’s ga
 
 ## V0.2.4 — Intro voice correction
 Amaan's interview and gate lines are newly voiced with the same original fictional Hindi voice. His gate line is now “Ye darwaza kisne band kiya?” in both the cinematic and locked-gate interaction. The corridor shot plays a shortened excerpt of the existing Dostman shlok, timed to “The palace is listening.” The intro is 26.6 seconds (1.6 seconds longer to finish the audio), and the outro, missions, character models, other voice clips and music are unchanged. Skipping the intro stops the cue.
+
+## Amaan V5 — Reporter rig (web V0.2.4 / Android V0.2.5)
+The original Amaan GLB retains its skin and cloth rig. The updated reporter layer uses procedural two-bone leg IK, distinct walking and running gaits, foot-contact and flight phases, hand posing, and a neck-carried camera. The third-person shutter occurs after the camera lift; duplicate requests and interrupted shots are guarded. Mission photo interactions retain their original progression and charge rules. The existing first-person SNAP behavior is unchanged. This is procedural animation, not newly recorded motion capture.
+
+Verification: `node tests/amaan-reporter.mjs` and `node tests/reporter-snap.cjs` passed. The Android V0.2.5 package (version code 25) bundles the runtime assets from gameplay commit `71900a1f448af2e8657b69413ef11ea2047f7ca5`, with localized dependencies and Android display version updates. APK v2/v3 signature verification passed and the certificate matches V0.2.4. Full physical-device installation and gameplay were not independently tested.
 
 </details>
