@@ -1,7 +1,7 @@
 # Darr Ki Raat — Raaz Mahal
 
 **An independent 3D Indian horror-comedy stealth game by Amaan (CRiMiNaL786).**  
-**Current web build: V0.2.4 — Amaan V5 Reporter Update**  
+**Current web build: V0.2.5 — Amaan V5 Reporter Update**  
 **Latest packaged Android build: V0.2.5** (check Releases for availability)
 
 > “Bas ek interview, phir garma garam chai.” ☕
