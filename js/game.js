@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import {CinematicDirector} from './cinematics.js?v=0.2.4';
+import {CinematicDirector} from './cinematics.js?v=0.2.4-v5';
+import {AmaanReporter,supportsReporter,SNAP_LIFT} from './amaan-reporter.js?v=5';
+import {replaceBakedCameraAndCurlHands} from './amaan-props.js?v=5';
 import {CHAPTERS,STATIONS,Campaign,loadCheckpoint,saveCheckpoint,MODES,normalizeMode} from './campaign.js?v=0.1.1';
 import {loadPreferences,savePreferences,CONTROL_IDS,orientation,controlDimensions,effectiveLayout,defaultLayout,clampControl,intersects} from './settings.js?v=0.2.2';
 import {EnemyTracker} from './tracker.js?v=3.0';
@@ -7,7 +9,7 @@ import {acousticDistance,stepRadius} from './stealth.js?v=2.9';
 import {contactReply} from './phone-dialogue.js?v=0.1.1';
 import { CharacterAnimator, fitModel, ScareView } from './characters.js?v=0.1.6';
 import {AdaptiveResolution,partitionStaticScene,applyTextureClarity} from './render-performance.js?v=0.2.1';
-import {CharacterDetail} from './character-detail.js?v=0.1.8';
+import {CharacterDetail} from './character-detail.js?v=0.1.8-v5';
 import {PalaceFog} from './palace-fog.js?v=0.2.2';
 import {PalaceNPCs} from './palace-npcs.js?v=0.1.9';
 let scareView = null;
@@ -1240,6 +1242,7 @@ let scareView = null;
     // 6. SCENE, WIDE & DENSE TORCH LIGHTING, MANSION & SCULPTED 3D RIGS
     // =========================================================================
     let scene, camera, renderer, hemiLight, torchSpot, torchCore, gltfLoader = null;
+    const reporterBeamPoint=new THREE.Vector3();
     let cctvActive=false, cctvIndex=0, cctvCamera=null;
     let recLedMesh = null, clockPendulum = null;
     const pressGearWheels = [];
@@ -1375,6 +1378,7 @@ let scareView = null;
         this.camLed = null;
         this.animPhase = 0;
         this.animator = null;
+        this.reporter = null;
       }
       init() {
         scene.add(this.root);
@@ -1466,12 +1470,14 @@ let scareView = null;
         this.parts = { legL, legR, armL, armR, headGroup };
       }
       attachGLB(gltf, label) {
+        const reporterStats=supportsReporter(gltf.scene)?replaceBakedCameraAndCurlHands(gltf.scene):null;
         const fitted = fitModel(gltf.scene, 1.75);
         if (this.animator) this.animator.dispose();
         this.glbGroup.clear();
         this.glbGroup.position.y = 0;
         this.glbGroup.add(fitted);
         this.animator = new CharacterAnimator(gltf.scene, gltf.animations);
+        this.reporter=reporterStats?new AmaanReporter(gltf.scene,this.glbGroup,this.animator,reporterStats):null;
         this.detail?.dispose();this.detail=new CharacterDetail(gltf.scene);
         this.animator.play('Idle');
         this.hasGLB = true;
@@ -1488,6 +1494,10 @@ let scareView = null;
           this.glbGroup.position.y = 0;
           const tired=gameState==='playing'&&player.exhausted;
           const state=moving?(sprinting?'Run':tired&&this.animator.find('RecoverWalk')?'RecoverWalk':'Walk'):tired&&this.animator.find('Recover')?'Recover':'Idle';
+          if(this.reporter){
+            const playing=gameState==='playing',look=playing?Math.atan2(Math.sin(player.yaw+Math.PI-this.root.rotation.y),Math.cos(player.yaw+Math.PI-this.root.rotation.y))*.65:0;
+            this.reporter.tick(dt,state,actualSpeed,{tired,torch:playing&&player.flashlightOn&&!player.isHidden&&!cctvActive,look,pitch:playing?player.pitch*.24:0,expression:playing&&enemy?.state==='chase'?'fear':tired?'tired':sprinting?'effort':undefined,speech:voiceEngine.mouthAmount(now,'Amaan')});return;
+          }
           this.animator.update(dt,state,moving?Math.max(.65,Math.min(1.55,actualSpeed/(sprinting?5.6:3.2))):1,{speed:actualSpeed,expression:gameState==='playing'&&enemy?.state==='chase'?'fear':tired?'tired':sprinting?'effort':undefined,lookYaw:gameState==='playing'?Math.atan2(Math.sin(player.yaw+Math.PI-this.root.rotation.y),Math.cos(player.yaw+Math.PI-this.root.rotation.y))*.65:0,lookPitch:gameState==='playing'?player.pitch*.24:0});
           this.animator.updateFace(dt,voiceEngine.mouthAmount(now,'Amaan'));
           return;
@@ -1548,6 +1558,7 @@ let scareView = null;
     }
 
     function toggleCameraMode() {
+      cancelCameraAction();amaanChar.reporter?.reset();
       player.cameraMode = player.cameraMode === '1p' ? '3p' : '1p';
       document.getElementById('btn-hud-cam').textContent = player.cameraMode.toUpperCase();
       document.getElementById('btn-pause-cam').textContent = `📷 View: ${player.cameraMode.toUpperCase()}`;
@@ -3553,14 +3564,20 @@ let scareView = null;
     }
 
     function triggerCameraFlashStun() {
+      if(gameState!=='playing'||player.isHidden||cctvActive)return;
+      if(campaign.task?.kind==='photo'){const it=campaignInteraction();if(it?.type==='campaign'){const task=campaign.task;startCameraAction(()=>{if(campaign.task===task)interactCampaign(it.obj,true);});return;}}
+      if(player.flashCharges<=0){showToast('📸 SNAP recharging...');return;}
+      startCameraAction(performCameraFlashStun);
+    }
+    function performCameraFlashStun() {
       if (gameState !== 'playing' || player.isHidden || cctvActive) return;
-      if(campaign.task?.kind==='photo'){const it=campaignInteraction();if(it?.type==='campaign'){interactCampaign(it.obj);return;}}
+      if(campaign.task?.kind==='photo'){const it=campaignInteraction();if(it?.type==='campaign'){interactCampaign(it.obj,true);return;}}
       if (player.flashCharges <= 0) {
         showToast('📸 SNAP recharging...');
         return;
       }
       player.flashCharges--;
-      if (amaanChar.useGLB && amaanChar.animator) amaanChar.animator.trigger("Flash");
+      if (amaanChar.useGLB && amaanChar.animator && !amaanChar.reporter) amaanChar.animator.trigger("Flash");
       updateFlashPipsUI();
       elCamFlash.style.opacity = '0.92';
       setTimeout(() => { elCamFlash.style.opacity = '0'; }, 180);
@@ -3789,8 +3806,9 @@ let scareView = null;
       setScreen('playing');if(!campaign.offline)pushPhoneMessage('editor','Chief News Editor',campaign.chapter.brief);else pushPhoneMessage('group','System','Radio connection lost. Follow the mission objectives.',true);
       requestLock();
     }
-    function interactCampaign(q){
+    function interactCampaign(q,cameraReady=false){
       const task=campaign.task;if(!task||!nearStation(q))return;
+      if(task.kind==='photo'&&!cameraReady){startCameraAction(()=>{if(campaign.task===task)interactCampaign(q,true);});return;}
       const before=campaign.step;
       if(task.kind==='collect'||task.kind==='photo'){
         if(task.kind==='photo'){sound.playCameraShutter(false);elCamFlash.style.opacity='.55';setTimeout(()=>elCamFlash.style.opacity='0',160);player.photosSnapped++;}
@@ -3843,6 +3861,7 @@ let scareView = null;
     }
 
     function resetGame() {
+      cancelCameraAction();amaanChar.reporter?.reset();
       stopBrew();clearTimeout(callTimer);callTimer=null;campaignSighting=null;recordSignal=false;noiseClock=0;
       // Chapter 1 arrives inside the same North Gate used by the finale.
       const spawn=campaign.index===0?gridToWorld(2,20,{}):{x:player.spawnX,z:player.spawnZ};
@@ -3897,6 +3916,7 @@ let scareView = null;
     }
 
     function setScreen(state) {
+      if(state!=='playing'){cancelCameraAction();amaanChar.reporter?.reset();}
       if(state!=='playing'&&cctvActive)closeCCTV(false);
       if(state!=='playing'&&gameState==='playing')clearMovement();
       if(state!=='playing'&&campaign.action)cancelTimedTask(false);
@@ -4141,6 +4161,23 @@ let scareView = null;
       document.getElementById('run-btn-sub').textContent=label;
       elStaminaLabel.textContent=player.exhausted?'RECOVER':player.inSafeRoom?'STAMINA 2.5×':'STAMINA';
     }
+    let pendingCameraAction=null;
+    function cancelCameraAction(){
+      pendingCameraAction=null;amaanChar.reporter?.cancelSnap();
+    }
+    function startCameraAction(action){
+      if(gameState!=='playing'||player.isHidden||cctvActive||pendingCameraAction)return;
+      if(player.cameraMode!=='3p'||!amaanChar.reporter){action();return;}
+      if(!amaanChar.reporter.snap())return;
+      pendingCameraAction={remaining:SNAP_LIFT,action};
+    }
+    function tickCameraAction(dt){
+      if(!pendingCameraAction)return;
+      if(gameState!=='playing'||player.isHidden||cctvActive){cancelCameraAction();return;}
+      pendingCameraAction.remaining-=dt;
+      if(pendingCameraAction.remaining>0)return;
+      const action=pendingCameraAction.action;pendingCameraAction=null;action();
+    }
     function updatePlayer(dt, now) {
       if (player.flashCharges < profile.charges) {
         player.flashRechargeTimer += dt;
@@ -4189,6 +4226,7 @@ let scareView = null;
       player.pitch = Math.max(-1.15, Math.min(1.15, player.pitch));
 
       if(cctvActive){
+        cancelCameraAction();
         player.wasMoving=false;canSprint(player,false,false);settleStamina(player,dt,regenRate,false);
         amaanChar.root.visible=true;amaanChar.root.position.set(player.x,0,player.z);
         // Face the console bank while watching the live feed.
@@ -4196,6 +4234,7 @@ let scareView = null;
         return;
       }
       if (player.isHidden) {
+        cancelCameraAction();amaanChar.reporter?.reset();
         player.wasMoving=false;canSprint(player,false,false);settleStamina(player,dt,regenRate,false);
         amaanChar.root.visible = false;
         camera.up.set(0, 1, 0);
@@ -4259,7 +4298,7 @@ let scareView = null;
 
       if (show3P) {
         amaanChar.root.position.set(player.x, 0, player.z);
-        const desiredYaw=moving&&!(amaanChar.animator?.oneShot>0)?Math.atan2(player.x-oldPx,player.z-oldPz):player.yaw+Math.PI;
+        const desiredYaw=moving&&!pendingCameraAction&&!(amaanChar.animator?.oneShot>0)?Math.atan2(player.x-oldPx,player.z-oldPz):player.yaw+Math.PI;
         const turnDelta=Math.atan2(Math.sin(desiredYaw-amaanChar.root.rotation.y),Math.cos(desiredYaw-amaanChar.root.rotation.y));
         amaanChar.root.rotation.y+=turnDelta*Math.min(1,dt*13);
         amaanChar.updateAnim(dt,moving,player.sprinting,now,actualSpeed);
@@ -4280,6 +4319,21 @@ let scareView = null;
       } else {
         camera.position.set(player.x, player.y + bobY, player.z);
         camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+        if(!pendingCameraAction)amaanChar.reporter?.reset();
+      }
+      tickCameraAction(dt);
+    }
+
+    function updateReporterTorch(){
+      if(gameState==='playing'&&player.cameraMode==='3p'&&!player.isHidden&&!cctvActive&&amaanChar.reporter&&amaanChar.root.visible){
+        camera.updateMatrixWorld(true);
+        camera.worldToLocal(amaanChar.reporter.lens.getWorldPosition(reporterBeamPoint));
+        torchSpot.position.copy(reporterBeamPoint);
+        torchSpot.target.position.copy(reporterBeamPoint).add(new THREE.Vector3(0,-.02,-12));
+        // Core remains a gentle fill light at the torch itself.
+        torchCore.position.copy(reporterBeamPoint);
+      }else{
+        torchSpot.position.set(.06,-.06,0);torchSpot.target.position.set(0,-.08,-1);torchCore.position.set(0,-.05,-.8);
       }
     }
 
@@ -4658,6 +4712,7 @@ let scareView = null;
         elTimer.textContent = formatTime(player.elapsedTime);
         updateRoomDoors(dt);
         updatePlayer(dt, now);
+        if(gameState!=='playing')return;
         updateEnemy(dt, now);
         if(gameState==='playing'){tickCampaign(dt,now);sound.setThreat(enemy.state);}
         if(gameState!=='playing')return;
@@ -4698,6 +4753,7 @@ let scareView = null;
         torchSpot.intensity=13;torchCore.intensity=7;
       }
 
+      updateReporterTorch();
       updatePalaceLights(now);
       if(gameState==='disclaimer')return;
       if (gameState === "jumpscare" && scareView){palaceFog.uniforms.palaceFogActive.value=0;palaceFog.setGrade(now,false);scareView.draw(renderer, dt, camera.aspect);}

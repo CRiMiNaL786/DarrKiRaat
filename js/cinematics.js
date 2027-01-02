@@ -226,13 +226,15 @@ export class CinematicDirector{
   this.saved=[this.actor.root,this.enemy.root].map(root=>({root,parent:root.parent,position:root.position.clone(),rotation:root.rotation.clone(),visible:root.visible}));
   this.refs.chapter.textContent=kind==='intro'?'THE ARRIVAL':'THE ESCAPE';this.refs.credits.classList.add('hidden');
   this.refs.panel.classList.remove('hidden');this.refs.fade.style.opacity='1';this.refs.bar.style.width='0%';
-  if(this.actor.animator)this.actor.animator.oneShot=0;if(this.enemy.animator)this.enemy.animator.oneShot=0;
+  this.actor.reporter?.reset();if(this.actor.animator)this.actor.animator.oneShot=0;if(this.enemy.animator)this.enemy.animator.oneShot=0;
   this.voiceEngine.stop();return true;
  }
  placeActor(who,s,dt,now,isEnemy){
   const root=who.root;root.position.set(s.x,s.y,s.z);root.rotation.set(0,s.yaw,0);root.visible=s.visible;
   if(!s.visible)return;
-  if(who.useGLB&&who.animator&&who.animator.actions.size){
+  if(!isEnemy&&who.reporter){
+   who.reporter.tick(dt,s.anim,s.speed||0,{torch:false,expression:s.anim==='Run'?'fear':s.anim==='Speak'?'speaking':s.anim==='LookAround'?'suspicious':undefined,look:s.anim==='LookAround'?Math.sin(now*.003)*.22:0,speech:Math.max(this.voiceEngine.mouthAmount(now,'Amaan'),s.anim==='Speak'?.20+Math.sin(now*.012)*.15:0)});
+  }else if(who.useGLB&&who.animator&&who.animator.actions.size){
    who.animator.update(dt,s.anim,s.speed>0?clamp(s.speed/(s.anim==='Run'?4.9:2.4),.65,1.55):1,{speed:s.speed||0,expression:s.anim==='Run'?(isEnemy?'pursuit':'fear'):undefined});
    who.animator.updateFace(dt,Math.max(this.voiceEngine.mouthAmount(now,isEnemy?'Dostman':'Amaan'),s.anim==='Speak'?.20+Math.sin(now*.012)*.15:0));
   } else if(!isEnemy){
@@ -267,7 +269,7 @@ export class CinematicDirector{
    if(shot.key==='corridor')this.voiceEngine.play('intro_shlok',10);
    if(shot.key==='wave')this.voiceEngine.play('patrol2',6);
    if(shot.key==='report')this.sound.playPickupChime();
-   if(shot.key==='reply'){this.voiceEngine.play('amaan_reply',0);this.sound.playClick?.();if(this.actor.animator?.find('Flash'))this.actor.animator.trigger('Flash');}
+   if(shot.key==='reply'){this.voiceEngine.play('amaan_reply',0);this.sound.playClick?.();if(!this.actor.reporter&&this.actor.animator?.find('Flash'))this.actor.animator.trigger('Flash');}
   }
   this.placeActor(this.actor,params.a,dt,now,false);this.placeActor(this.enemy,params.m,dt,now,true);
   if(params.a.speed>0&&this.time-this.lastStep>(params.a.anim==='Run'?.28:.48)){
@@ -289,7 +291,7 @@ export class CinematicDirector{
   if(this.gate.door&&this.savedGatePosition)this.gate.door.position.copy(this.savedGatePosition);
   for(const s of this.saved){s.parent?.add(s.root);s.root.position.copy(s.position);s.root.rotation.copy(s.rotation);s.root.visible=s.visible;}
   for(const who of [this.actor,this.enemy])if(who.animator){who.animator.oneShot=0;who.animator.play('Idle',false,true);}
-  if(this.actor.parts)this.actor.parts.headGroup.rotation.y=0;
+  this.actor.reporter?.reset();if(this.actor.parts)this.actor.parts.headGroup.rotation.y=0;
   this.sound.stopGate?.();this.voiceEngine.stop();this.refs.panel.classList.add('hidden');this.refs.credits.classList.add('hidden');this.refs.fade.style.opacity='0';
   const cb=this.onDone;this.onDone=null;cb?.();
  }

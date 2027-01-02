@@ -27,7 +27,7 @@ export function subdivideSkinnedGeometry(g){
  detail.setIndex(tri);detail.computeBoundingBox();detail.computeBoundingSphere();return detail;
 }
 export class CharacterDetail {
- constructor(root){this.parts=[];this.active=false;root.traverse(m=>{if(m.isSkinnedMesh&&m.geometry.index?.count>=900)this.parts.push({mesh:m,base:m.geometry,high:undefined});});}
+ constructor(root){this.parts=[];this.active=false;root.traverse(m=>{if(m.isSkinnedMesh&&!m.userData.dynamicGrip&&m.geometry.index?.count>=900)this.parts.push({mesh:m,base:m.geometry,high:undefined});});}
  update(enabled,distance){
   const want=enabled&&distance<(this.active?12:9);this.active=want;
   if(!want){for(const p of this.parts)p.mesh.geometry=p.base;return;}
